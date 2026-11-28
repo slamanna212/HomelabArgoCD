@@ -15,7 +15,7 @@ template:
   spec:
     containers:
       - name: runner
-        image: "ghcr.io/actions/actions-runner:2.338.2"
+        image: "ghcr.io/slamanna212/runnerimages/slamanna-com:run-46196993326"
         imagePullPolicy: Always
         command: ["/home/runner/run.sh"]
 
