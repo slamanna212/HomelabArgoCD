@@ -15,7 +15,7 @@ template:
   spec:
     containers:
       - name: runner
-        image: "ghcr.io/slamanna212/runnerimages/apogee:latest"
+        image: "ghcr.io/actions/actions-runner:2.338.2"
         imagePullPolicy: Always
         command: ["/home/runner/run.sh"]
 
