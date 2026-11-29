@@ -95,17 +95,32 @@ def make_app(client: SxmClient) -> web.Application:
     return app
 
 
+async def _connect(client: SxmClient) -> None:
+    """Log in, retrying until the tunnel and SiriusXM answer.
+
+    gluetun's killswitch drops everything until the tunnel is up, so the first
+    attempts after pod start are expected to fail.
+    """
+    delay = 2.0
+    while True:
+        try:
+            await client.connect()
+            break
+        except Exception as exc:  # noqa: BLE001 - any transport failure
+            LOG.warning("login failed (%s); retrying in %.0fs", exc, delay)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 60)
+    if not await client.is_entitled():
+        LOG.warning("account has no active entitlements — playback will fail")
+
+
 async def _main() -> None:
     logging.basicConfig(
         level=os.environ.get("LOG_LEVEL", "info").upper(),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     client = SxmClient()
-    await client.connect()
-    if not await client.is_entitled():
-        LOG.warning("account has no active entitlements — playback will fail")
-    channels = await client.get_channels()
-    LOG.info("connected: %d channels in catalog", len(channels))
+    await _connect(client)
     runner = web.AppRunner(make_app(client))
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", PORT)

@@ -40,13 +40,18 @@ data:
     \ web.json_response({\"entitled\": True})\n\n    async def root(_: web.Request) -> web.Response:\n\
     \        return web.Response(\n            text=\"sxm-proxy\\n/channels.m3u\\n/healthz\\n/stream/{type}/{id}/playlist.m3u8\\\
     n\"\n        )\n\n    app.router.add_get(\"/channels.m3u\", channels_m3u)\n    app.router.add_get(\"\
-    /healthz\", healthz)\n    app.router.add_get(\"/\", root)\n    return app\n\n\nasync def _main() ->\
-    \ None:\n    logging.basicConfig(\n        level=os.environ.get(\"LOG_LEVEL\", \"info\").upper(),\n\
-    \        format=\"%(asctime)s %(levelname)s %(name)s %(message)s\",\n    )\n    client = SxmClient()\n\
-    \    await client.connect()\n    if not await client.is_entitled():\n        LOG.warning(\"account\
-    \ has no active entitlements \u2014 playback will fail\")\n    channels = await client.get_channels()\n\
-    \    LOG.info(\"connected: %d channels in catalog\", len(channels))\n    runner = web.AppRunner(make_app(client))\n\
-    \    await runner.setup()\n    site = web.TCPSite(runner, \"0.0.0.0\", PORT)\n    await site.start()\n\
-    \    LOG.info(\"listening on :%d, playlist base %s\", PORT, BASE)\n    try:\n        while True:\n\
-    \            await asyncio.sleep(3600)\n    finally:\n        await runner.cleanup()\n        await\
-    \ client.disconnect()\n\n\nif __name__ == \"__main__\":\n    asyncio.run(_main())\n"
+    /healthz\", healthz)\n    app.router.add_get(\"/\", root)\n    return app\n\n\nasync def _connect(client:\
+    \ SxmClient) -> None:\n    \"\"\"Log in, retrying until the tunnel and SiriusXM answer.\n\n    gluetun's\
+    \ killswitch drops everything until the tunnel is up, so the first\n    attempts after pod start are\
+    \ expected to fail.\n    \"\"\"\n    delay = 2.0\n    while True:\n        try:\n            await\
+    \ client.connect()\n            break\n        except Exception as exc:  # noqa: BLE001 - any transport\
+    \ failure\n            LOG.warning(\"login failed (%s); retrying in %.0fs\", exc, delay)\n       \
+    \     await asyncio.sleep(delay)\n            delay = min(delay * 2, 60)\n    if not await client.is_entitled():\n\
+    \        LOG.warning(\"account has no active entitlements \u2014 playback will fail\")\n\n\nasync\
+    \ def _main() -> None:\n    logging.basicConfig(\n        level=os.environ.get(\"LOG_LEVEL\", \"info\"\
+    ).upper(),\n        format=\"%(asctime)s %(levelname)s %(name)s %(message)s\",\n    )\n    client\
+    \ = SxmClient()\n    await _connect(client)\n    runner = web.AppRunner(make_app(client))\n    await\
+    \ runner.setup()\n    site = web.TCPSite(runner, \"0.0.0.0\", PORT)\n    await site.start()\n    LOG.info(\"\
+    listening on :%d, playlist base %s\", PORT, BASE)\n    try:\n        while True:\n            await\
+    \ asyncio.sleep(3600)\n    finally:\n        await runner.cleanup()\n        await client.disconnect()\n\
+    \n\nif __name__ == \"__main__\":\n    asyncio.run(_main())\n"
