@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: sxm-proxy
+  namespace: dispatcharr
+  labels:
+    app: sxm-proxy
+spec:
+  # ClusterIP only: Dispatcharr is the only consumer, so no LAN VIP, no ingress,
+  # no TLS. The playlist is served at
+  #   http://sxm-proxy.dispatcharr.svc.cluster.local:8080/channels.m3u
+  type: ClusterIP
+  selector:
+    app: sxm-proxy
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

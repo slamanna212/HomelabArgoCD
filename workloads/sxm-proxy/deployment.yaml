@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sxm-proxy
+  namespace: dispatcharr
+  labels:
+    app: sxm-proxy
+spec:
+  # One replica on purpose: the process holds the single SiriusXM session. A
+  # second replica would log the account in twice and burn a device slot.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sxm-proxy
+  template:
+    metadata:
+      labels:
+        app: sxm-proxy
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: sxm-proxy
+          image: python:3.13-slim
+          # No registry image yet: code comes from the ConfigMap, dependency is
+          # pinned and installed at start. Swap for a built image when there is
+          # one; nothing else about this pod changes.
+          command:
+            - sh
+            - -c
+            - >-
+              pip install --no-cache-dir --quiet aiosxm==0.3.1 &&
+              exec python /app/app.py
+          env:
+            - name: SXM_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: sxm-proxy-secret
+                  key: sxm-username
+            - name: SXM_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sxm-proxy-secret
+                  key: sxm-password
+            - name: SXM_PUBLIC_BASE
+              value: "http://sxm-proxy.dispatcharr.svc.cluster.local:8080"
+            # Segments kept in the served playlist. 0 serves the raw ~5 hour
+            # rewind buffer (1845 segments), which players stall on.
+            - name: SXM_WINDOW
+              value: "90"
+            - name: PORT
+              value: "8080"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+          resources:
+            requests:
+              cpu: 25m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+          # Startup includes a full SiriusXM login and a ~24-request catalog
+          # walk (~700 channels), so readiness is allowed to take a while.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 5
+      volumes:
+        - name: code
+          configMap:
+            name: sxm-proxy-code
