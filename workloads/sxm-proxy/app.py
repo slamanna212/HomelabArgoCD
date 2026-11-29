@@ -25,6 +25,7 @@ BASE = os.environ["SXM_PUBLIC_BASE"].rstrip("/")
 WINDOW = int(os.environ.get("SXM_WINDOW", "90"))
 PORT = int(os.environ.get("PORT", "8080"))
 HEALTH_TTL = 300.0
+VIDEO_SOURCE = os.environ.get("SXM_VIDEO_SOURCE", "color=c=black:s=640x360:r=1")
 
 _SAFE = re.compile(r'["\r\n]')
 
@@ -58,12 +59,91 @@ def render_m3u(channels: Iterable, base: str = BASE, window: int = WINDOW) -> st
         attrs.append('radio="true"')
         name = ch.title.replace(",", " ").strip()
         lines.append(f"#EXTINF:-1 {' '.join(attrs)},{name}")
-        lines.append(f"{base}/stream/{ch.type}/{ch.id}/playlist.m3u8?window={window}")
+        # .ts, not .m3u8: Dispatcharr's profiles map video (`-map 0:v`), and
+        # SiriusXM HLS is audio-only, so raw HLS dies in ffmpeg. The proxy muxes
+        # audio plus a black video track into MPEG-TS instead.
+        lines.append(f"{base}/stream/{ch.type}/{ch.id}/live.ts?window={window}")
     return "\n".join(lines) + "\n"
+
+
+def _ffmpeg_cmd(source_url: str) -> list[str]:
+    """Remux SiriusXM HLS to MPEG-TS with a synthetic video track.
+
+    The audio is copied (AAC), never re-encoded. The black 1 fps video exists
+    only so video-mapping players and Dispatcharr stream profiles get the
+    stream they assume; it costs a few kbit/s.
+    """
+    return [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel", "error",
+        "-i", source_url,
+        "-f", "lavfi",
+        "-i", VIDEO_SOURCE,
+        "-map", "0:a:0",
+        "-map", "1:v:0",
+        "-c:a", "copy",
+        "-c:v", "libx264",
+        "-preset", "ultrafast",
+        "-tune", "stillimage",
+        "-pix_fmt", "yuv420p",
+        "-r", "1",
+        "-g", "10",
+        "-f", "mpegts",
+        "pipe:1",
+    ]
+
+
+async def stream_ts(request: web.Request) -> web.StreamResponse:
+    """Serve one channel as live MPEG-TS.
+
+    Reads our own playlist back over loopback, so the SiriusXM session and AES
+    key stay inside this process and ffmpeg needs no auth handling.
+    """
+    entity_type = request.match_info["entity_type"]
+    entity_id = request.match_info["entity_id"]
+    window = request.query.get("window", str(WINDOW))
+    source = (
+        f"http://127.0.0.1:{PORT}/stream/{entity_type}/{entity_id}"
+        f"/playlist.m3u8?window={window}"
+    )
+
+    resp = web.StreamResponse(
+        status=200,
+        headers={"Content-Type": "video/mp2t", "Cache-Control": "no-cache"},
+    )
+    await resp.prepare(request)
+
+    proc = await asyncio.create_subprocess_exec(
+        *_ffmpeg_cmd(source),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        while True:
+            chunk = await proc.stdout.read(65536)
+            if not chunk:
+                break
+            await resp.write(chunk)
+    except (ConnectionResetError, asyncio.CancelledError):
+        pass
+    finally:
+        if proc.returncode is None:
+            proc.kill()
+        await proc.wait()
+        err = (await proc.stderr.read()).decode(errors="replace").strip()
+        if err:
+            LOG.warning("ffmpeg %s/%s: %s", entity_type, entity_id, err[:500])
+    return resp
 
 
 def make_app(client: SxmClient) -> web.Application:
     app = web.Application()
+
+    # Registered before the aiosxm routes: their final
+    # /stream/{type}/{id}/{segment_file} catch-all would otherwise swallow live.ts.
+    app.router.add_get("/stream/{entity_type}/{entity_id}/live.ts", stream_ts)
+
     for method, path, handler in make_routes(client, stream_only=True):
         app.router.add_route(method, path, handler)
 

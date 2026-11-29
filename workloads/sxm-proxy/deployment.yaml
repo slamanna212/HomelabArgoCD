@@ -105,6 +105,7 @@ spec:
             - sh
             - -c
             - >-
+              apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg &&
               pip install --no-cache-dir --quiet aiosxm==0.3.1 &&
               exec python /app/app.py
           env:
@@ -137,10 +138,14 @@ spec:
               readOnly: true
           resources:
             requests:
-              cpu: 25m
-              memory: 96Mi
+              cpu: 50m
+              # One ffmpeg per active channel (audio copy + a 1 fps black track).
+              memory: 128Mi
             limits:
-              memory: 384Mi
+              # Headroom for concurrent ffmpeg processes; the account caps SXM
+              # sessions at 1, but a channel hop can briefly overlap.
+              cpu: "2"
+              memory: 768Mi
           # Startup covers tunnel establishment, a SiriusXM login (retried in
           # the app) and a ~24-request catalog walk, so it is allowed to take a
           # while. All three probes go through the killswitch: 8080 is in

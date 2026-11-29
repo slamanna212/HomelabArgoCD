@@ -41,7 +41,7 @@ def test_render():
     assert 'tvg-id="sxm-hits-1"' in out
     assert 'tvg-chno="2"' in out and 'radio="true"' in out
     assert 'group-title="Pop"' in out
-    assert "http://sxm.dispatcharr.svc.cluster.local:8080/stream/channel-linear/yacht/playlist.m3u8?window=90" in out
+    assert "http://sxm.dispatcharr.svc.cluster.local:8080/stream/channel-linear/yacht/live.ts?window=90" in out
     assert "Dead Channel" not in out, "unentitled channel leaked into playlist"
     assert out.index("hits-1") < out.index("yacht"), "not sorted by channel number"
     print(out)
@@ -80,6 +80,7 @@ async def test_http():
     paths = sorted({r.resource.canonical for r in application.router.routes()})
     print("routes:", paths)
     assert "/channels.m3u" in paths and "/healthz" in paths
+    assert "/stream/{entity_type}/{entity_id}/live.ts" in paths, "ts route not mounted"
     assert any(p.startswith("/stream/") for p in paths), "stream routes not mounted"
     assert "/channels.m3u" in paths
 
