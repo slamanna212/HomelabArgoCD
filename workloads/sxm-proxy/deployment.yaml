@@ -97,7 +97,7 @@ spec:
             failureThreshold: 24
       containers:
         - name: sxm-proxy
-          image: python:3.13-slim
+          image: python:3.15-slim
           # No registry image yet: code comes from the ConfigMap, dependency is
           # pinned and installed at start. Swap for a built image when there is
           # one; nothing else about this pod changes.
