@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sxm-proxy-ingress
+  namespace: dispatcharr
+spec:
+  podSelector:
+    matchLabels:
+      app: sxm-proxy
+  policyTypes: [Ingress]
+  ingress:
+    # Dispatcharr web + celery only (both carry app=dispatcharr). Kubelet
+    # probes are exempt under Cilium. Egress stays policy-free: the pod needs
+    # the SiriusXM API and CDN.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: dispatcharr
+      ports:
+        - port: 8080
+          protocol: TCP

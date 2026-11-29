@@ -1,0 +1,175 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sxm-proxy
+  namespace: dispatcharr
+  labels:
+    app: sxm-proxy
+spec:
+  # One replica on purpose: the process holds the single SiriusXM session. A
+  # second replica would log the account in twice and burn a device slot.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sxm-proxy
+  template:
+    metadata:
+      labels:
+        app: sxm-proxy
+    spec:
+      # No pod-level runAsUser: gluetun needs root for NET_ADMIN and its
+      # iptables killswitch, and the python container pip-installs into
+      # root-owned site-packages at start. Same shape as the dispatcharr pod.
+      initContainers:
+        # Own tunnel with its own Mullvad key — deliberately NOT the dispatcharr
+        # pod's gluetun. Sharing that tunnel would mean living inside the
+        # Dispatcharr pod, and this is a separate app on purpose.
+        - name: gluetun
+          restartPolicy: Always
+          # Pinned for the same reason as the dispatcharr pod: an untagged image
+          # makes k8s default to imagePullPolicy: Always and a master build
+          # silently replaces the server list the pinned endpoint was chosen
+          # against. HEALTH_RESTART_VPN needs v3.41.0+.
+          image: qmcgaw/gluetun:v3.41.3
+          securityContext:
+            capabilities:
+              add: ["NET_ADMIN"]
+          volumeMounts:
+            - name: dev-net-tun
+              mountPath: /dev/net/tun
+          env:
+            - name: VPN_SERVICE_PROVIDER
+              value: "custom"
+            - name: VPN_TYPE
+              value: "wireguard"
+            - name: WIREGUARD_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: sxm-proxy-secret
+                  key: sxm-vpn-private-key
+            - name: WIREGUARD_ADDRESSES
+              valueFrom:
+                secretKeyRef:
+                  name: sxm-proxy-secret
+                  key: sxm-vpn-addresses
+            # us-nyc-wg-001 — New York, xtom, 100 Gbps. Pinned by IP because the
+            # embedded server list goes stale and hostname selection can return
+            # an IPv6 endpoint an IPv4-only cluster cannot dial. Also a different
+            # provider and datacenter from the dispatcharr relay
+            # (us-qas-wg-306, Ashburn, Tzulo), so the two tunnels never share a
+            # peer or a gateway flow.
+            - name: WIREGUARD_ENDPOINT_IP
+              value: "23.165.56.3"
+            - name: WIREGUARD_ENDPOINT_PORT
+              value: "51820"
+            - name: WIREGUARD_PUBLIC_KEY
+              value: "8kBm0P9xz3cXVn3so1czm5mLv0dEcrM6vFCOlozQ7Hk="
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: "10.0.0.0/8,10.96.0.0/12"
+            # 8080 has to be open or the killswitch drops the ClusterIP, the
+            # kubelet probes and Dispatcharr alike. 9999 is the health server.
+            - name: FIREWALL_INPUT_PORTS
+              value: "8080,9999"
+            - name: HEALTH_SERVER_ADDRESS
+              value: "0.0.0.0:9999"
+            # A genuinely blackholed tunnel should re-establish in seconds
+            # rather than sit out the ~180 s WireGuard reject cycle. The
+            # killswitch still fails closed, so a restart cannot leak.
+            - name: HEALTH_RESTART_VPN
+              value: "on"
+            # CoreDNS instead of gluetun's DoT proxy: kubelet bind-mounts one
+            # resolv.conf into every container in the pod, so gluetun's rewrite
+            # would capture the sxm-proxy container too and put name resolution
+            # on tunnel state.
+            - name: DOT
+              value: "off"
+            - name: DNS_KEEP_NAMESERVER
+              value: "on"
+          startupProbe:
+            httpGet:
+              path: /
+              port: 9999
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 24
+      containers:
+        - name: sxm-proxy
+          image: python:3.13-slim
+          # No registry image yet: code comes from the ConfigMap, dependency is
+          # pinned and installed at start. Swap for a built image when there is
+          # one; nothing else about this pod changes.
+          command:
+            - sh
+            - -c
+            - >-
+              pip install --no-cache-dir --quiet aiosxm==0.3.1 &&
+              exec python /app/app.py
+          env:
+            - name: SXM_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: sxm-proxy-secret
+                  key: sxm-username
+            - name: SXM_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sxm-proxy-secret
+                  key: sxm-password
+            - name: SXM_PUBLIC_BASE
+              value: "http://sxm-proxy.dispatcharr.svc.cluster.local:8080"
+            # Segments kept in the served playlist. 0 serves the raw ~5 hour
+            # rewind buffer (1845 segments), which players stall on.
+            - name: SXM_WINDOW
+              value: "90"
+            - name: PORT
+              value: "8080"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+          resources:
+            requests:
+              cpu: 25m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+          # Startup covers tunnel establishment, a SiriusXM login (retried in
+          # the app) and a ~24-request catalog walk, so it is allowed to take a
+          # while. All three probes go through the killswitch: 8080 is in
+          # FIREWALL_INPUT_PORTS for exactly that reason.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 5
+      volumes:
+        - name: code
+          configMap:
+            name: sxm-proxy-code
+        - name: dev-net-tun
+          hostPath:
+            path: /dev/net/tun
+            type: CharDevice

@@ -1,0 +1,57 @@
+# Source of app.py for the sxm-proxy pod (no registry image yet).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sxm-proxy-code
+  namespace: dispatcharr
+  labels:
+    app: sxm-proxy
+data:
+  app.py: "\"\"\"sxm-proxy \u2014 SiriusXM (via aiosxm) -> M3U playlist for Dispatcharr.\n\nOne process:\
+    \ holds the SiriusXM session, serves the playlist, and re-serves the\nstream routes the playlist points\
+    \ at. Dispatcharr polls /channels.m3u on its own\nrefresh interval; nothing here knows Dispatcharr\
+    \ exists.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nimport logging\nimport\
+    \ os\nimport re\nimport time\nfrom typing import Iterable\n\nfrom aiohttp import web\n\nfrom aiosxm\
+    \ import SxmClient\nfrom aiosxm.proxy import make_routes\n\nLOG = logging.getLogger(\"sxm_proxy\"\
+    )\n\nBASE = os.environ[\"SXM_PUBLIC_BASE\"].rstrip(\"/\")\nWINDOW = int(os.environ.get(\"SXM_WINDOW\"\
+    , \"90\"))\nPORT = int(os.environ.get(\"PORT\", \"8080\"))\nHEALTH_TTL = 300.0\n\n_SAFE = re.compile(r'[\"\
+    \\r\\n]')\n\n\ndef _attr(value: str | None) -> str:\n    return _SAFE.sub(\" \", (value or \"\").strip())\n\
+    \n\ndef _sort_key(ch):\n    num = (ch.channel_number or \"\").strip()\n    try:\n        return (0,\
+    \ float(num), ch.title.lower())\n    except ValueError:\n        return (1, 0.0, ch.title.lower())\n\
+    \n\ndef render_m3u(channels: Iterable, base: str = BASE, window: int = WINDOW) -> str:\n    \"\"\"\
+    Render the playlist. Channel names stay verbatim so name-matched tools\n    (Ticker EPG/now-playing)\
+    \ bind to them.\"\"\"\n    lines = [\"#EXTM3U\"]\n    playable = [c for c in channels if not c.unentitled]\n\
+    \    playable.sort(key=_sort_key)\n    for ch in playable:\n        attrs = [f'tvg-id=\"sxm-{_attr(ch.id)}\"\
+    ']\n        if ch.channel_number:\n            attrs.append(f'tvg-chno=\"{_attr(ch.channel_number)}\"\
+    ')\n        logo = ch.image_url(\"tile\", \"1x1\", (300, 300))\n        if logo:\n            attrs.append(f'tvg-logo=\"\
+    {_attr(logo)}\"')\n        attrs.append(f'group-title=\"{_attr(ch.genre) or \"SiriusXM\"}\"')\n  \
+    \      attrs.append('radio=\"true\"')\n        name = ch.title.replace(\",\", \" \").strip()\n   \
+    \     lines.append(f\"#EXTINF:-1 {' '.join(attrs)},{name}\")\n        lines.append(f\"{base}/stream/{ch.type}/{ch.id}/playlist.m3u8?window={window}\"\
+    )\n    return \"\\n\".join(lines) + \"\\n\"\n\n\ndef make_app(client: SxmClient) -> web.Application:\n\
+    \    app = web.Application()\n    for method, path, handler in make_routes(client, stream_only=True):\n\
+    \        app.router.add_route(method, path, handler)\n\n    state: dict = {\"entitled\": None, \"\
+    checked\": 0.0}\n\n    async def channels_m3u(_: web.Request) -> web.Response:\n        channels =\
+    \ await client.get_channels()\n        body = render_m3u(channels)\n        LOG.info(\"served playlist:\
+    \ %d channels\", body.count(\"#EXTINF:\"))\n        return web.Response(text=body, content_type=\"\
+    text/plain\")\n\n    async def healthz(_: web.Request) -> web.Response:\n        now = time.monotonic()\n\
+    \        if state[\"entitled\"] is None or now - state[\"checked\"] > HEALTH_TTL:\n            state[\"\
+    entitled\"] = await client.is_entitled()\n            state[\"checked\"] = now\n        if not state[\"\
+    entitled\"]:\n            return web.json_response({\"entitled\": False}, status=503)\n        return\
+    \ web.json_response({\"entitled\": True})\n\n    async def root(_: web.Request) -> web.Response:\n\
+    \        return web.Response(\n            text=\"sxm-proxy\\n/channels.m3u\\n/healthz\\n/stream/{type}/{id}/playlist.m3u8\\\
+    n\"\n        )\n\n    app.router.add_get(\"/channels.m3u\", channels_m3u)\n    app.router.add_get(\"\
+    /healthz\", healthz)\n    app.router.add_get(\"/\", root)\n    return app\n\n\nasync def _connect(client:\
+    \ SxmClient) -> None:\n    \"\"\"Log in, retrying until the tunnel and SiriusXM answer.\n\n    gluetun's\
+    \ killswitch drops everything until the tunnel is up, so the first\n    attempts after pod start are\
+    \ expected to fail.\n    \"\"\"\n    delay = 2.0\n    while True:\n        try:\n            await\
+    \ client.connect()\n            break\n        except Exception as exc:  # noqa: BLE001 - any transport\
+    \ failure\n            LOG.warning(\"login failed (%s); retrying in %.0fs\", exc, delay)\n       \
+    \     await asyncio.sleep(delay)\n            delay = min(delay * 2, 60)\n    if not await client.is_entitled():\n\
+    \        LOG.warning(\"account has no active entitlements \u2014 playback will fail\")\n\n\nasync\
+    \ def _main() -> None:\n    logging.basicConfig(\n        level=os.environ.get(\"LOG_LEVEL\", \"info\"\
+    ).upper(),\n        format=\"%(asctime)s %(levelname)s %(name)s %(message)s\",\n    )\n    client\
+    \ = SxmClient()\n    await _connect(client)\n    runner = web.AppRunner(make_app(client))\n    await\
+    \ runner.setup()\n    site = web.TCPSite(runner, \"0.0.0.0\", PORT)\n    await site.start()\n    LOG.info(\"\
+    listening on :%d, playlist base %s\", PORT, BASE)\n    try:\n        while True:\n            await\
+    \ asyncio.sleep(3600)\n    finally:\n        await runner.cleanup()\n        await client.disconnect()\n\
+    \n\nif __name__ == \"__main__\":\n    asyncio.run(_main())\n"
