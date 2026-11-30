@@ -6,8 +6,8 @@ metadata:
   labels:
     app: sxm-proxy
 spec:
-  # One replica on purpose: the process holds the single SiriusXM session. A
-  # second replica would log the account in twice and burn a device slot.
+  # One replica on purpose: the process holds the SiriusXM sessions. A second
+  # replica would log every account in twice and burn device slots.
   replicas: 1
   strategy:
     type: Recreate
@@ -109,6 +109,10 @@ spec:
               pip install --no-cache-dir --quiet aiosxm==0.3.1 &&
               exec python /app/app.py
           env:
+            # Accounts, in preference order. Account 1 is used for every stream
+            # until it is at its session limit; then the request spills to
+            # account 2 instead of failing. Missing _2 keys leave a one-account
+            # proxy (the app needs SXM_USERNAME/SXM_PASSWORD at minimum).
             - name: SXM_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -119,6 +123,22 @@ spec:
                 secretKeyRef:
                   name: sxm-proxy-secret
                   key: sxm-password
+            - name: SXM_USERNAME_2
+              valueFrom:
+                secretKeyRef:
+                  name: sxm-proxy-secret
+                  key: sxm-username-2
+                  optional: true
+            - name: SXM_PASSWORD_2
+              valueFrom:
+                secretKeyRef:
+                  name: sxm-proxy-secret
+                  key: sxm-password-2
+                  optional: true
+            # Concurrent streams one account carries. SiriusXM enforces this
+            # server-side; keep it at the real allowance per subscription.
+            - name: SXM_SESSIONS_PER_ACCOUNT
+              value: "1"
             - name: SXM_PUBLIC_BASE
               value: "http://sxm-proxy.dispatcharr.svc.cluster.local:8080"
             # Segments kept in the served playlist. 0 serves the raw ~5 hour
@@ -142,8 +162,8 @@ spec:
               # One ffmpeg per active channel (audio copy + a 1 fps black track).
               memory: 128Mi
             limits:
-              # Headroom for concurrent ffmpeg processes; the account caps SXM
-              # sessions at 1, but a channel hop can briefly overlap.
+              # Headroom for concurrent ffmpeg processes, one per active stream
+              # per account; a channel hop can briefly overlap two.
               cpu: "2"
               memory: 768Mi
           # Startup covers tunnel establishment, a SiriusXM login (retried in
