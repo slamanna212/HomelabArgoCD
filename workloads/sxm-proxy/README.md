@@ -27,6 +27,18 @@ SiriusXM requires `Authorization` on playlist and key requests. The CDN also onl
 sends `Access-Control-Allow-Origin: https://www.siriusxm.com`. So something has
 to hold the session — that is aiosxm's proxy routes.
 
+## Why MPEG-TS, not HLS
+
+SiriusXM's HLS is audio-only, and Dispatcharr's profiles map video
+(`-map 0:v`). Feeding it the raw playlist makes ffmpeg abort with
+`Stream map '' matches no streams` before a byte is written. So the playlist
+points at `/stream/{type}/{id}/live.ts`, which the proxy muxes to MPEG-TS:
+audio copied untouched, plus a black 640x360 1 fps H.264 track so anything that
+assumes video gets one. No Dispatcharr profile edit needed.
+
+The raw HLS routes still exist (`/playlist.m3u8`) for debugging and for clients
+that handle audio-only HLS.
+
 ## Address
 
 ClusterIP only, in the `dispatcharr` namespace:
