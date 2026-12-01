@@ -1,6 +1,6 @@
 # MatchExec (split mode) — HomelabArgoCD overlay.
 #
-# Chart: kubernetes/helm/matchexec in the MatchExec repo, pinned by targetRevision in
+# Chart: oci://ghcr.io/slamanna212/charts/matchexec, pinned by targetRevision in
 # apps/matchexec.yaml. Split mode = web/bot/scheduler/stats Deployments + a migrate hook Job
 # against an external Postgres (the CloudNativePG Cluster in workloads/matchexec/).
 #
@@ -28,7 +28,7 @@ mode: split
 
 image:
   repository: ghcr.io/slamanna212/matchexec
-  tag: "v0.9.0" # explicit pin; keep in sync with targetRevision in apps/matchexec.yaml
+  tag: "v0.9.1" # explicit pin; keep in sync with the chart targetRevision in apps/matchexec.yaml
 
 database:
   existingSecret: matchexec-db-app
