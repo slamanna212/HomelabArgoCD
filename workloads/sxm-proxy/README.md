@@ -1,9 +1,35 @@
 # sxm-proxy
 
-SiriusXM → M3U for Dispatcharr. Holds one SiriusXM session (aiosxm), serves
-`/channels.m3u`, and re-serves the per-channel HLS routes the playlist points at.
-Nothing here knows Dispatcharr exists — Dispatcharr polls the playlist like any
-other M3U account.
+SiriusXM → M3U for Dispatcharr. Holds one or more SiriusXM sessions (aiosxm),
+serves `/channels.m3u`, and re-serves the per-channel HLS routes the playlist
+points at. Nothing here knows Dispatcharr exists — Dispatcharr polls the
+playlist like any other M3U account.
+
+## Accounts
+
+Accounts are configured in preference order and used round-robin by need, not by
+viewer: **account 1 takes every stream until it is at its session limit**, and
+only then does a request spill to account 2. When both are busy the request gets
+a 503 and Dispatcharr falls back to the channel's next stream (Infinity).
+
+- `SXM_USERNAME` / `SXM_PASSWORD` — account 1, preferred.
+- `SXM_USERNAME_2` / `SXM_PASSWORD_2` — account 2, spill. `_3`, `_4`, ... extend
+  the pool the same way; the list is read while the pair is complete.
+- `SXM_SESSIONS_PER_ACCOUNT` — concurrent streams one account carries (default
+  `1`; SiriusXM enforces it server-side).
+- `SXM_ACCOUNT_RECHECK` — seconds between entitlement checks and login retries
+  for a dead account (default `60`).
+
+Playlist URLs carry no account (`/stream/{type}/{id}/live.ts` picks one at
+request time), so adding an account never re-hashes the Dispatcharr streams. The
+account's own routes are mounted under `/a1`, `/a2`, ... and its playlist points
+the AES key at its own prefix; `live.ts` reads the chosen account's playlist back
+over loopback.
+
+If a chosen account refuses the tune (ffmpeg dies before its first byte) the
+request is retried on the next account, so a stale or revoked account degrades
+instead of failing the channel. The response is only started once real audio
+exists, so the retry is invisible to the player.
 
 `app.py` is the source; `configmap-code.yaml` is generated from it (no registry
 image yet). Regenerate after any edit:
@@ -54,14 +80,16 @@ ingress to `app=dispatcharr` pods only.
 
 ## Secrets
 
-`ExternalSecret sxm-proxy-secret` pulls four keys from Azure Key Vault via the
-`azure-keyvault` ClusterSecretStore. All four must exist in the vault before the
+`ExternalSecret sxm-proxy-secret` pulls six keys from Azure Key Vault via the
+`azure-keyvault` ClusterSecretStore. All six must exist in the vault before the
 first sync:
 
 | Key | What |
 |---|---|
-| `sxm-username` | SiriusXM subscriber login |
-| `sxm-password` | SiriusXM password |
+| `sxm-username` | SiriusXM subscriber login, account 1 (preferred) |
+| `sxm-password` | account 1 password |
+| `sxm-username-2` | SiriusXM subscriber login, account 2 (spill when 1 is in use) |
+| `sxm-password-2` | account 2 password |
 | `sxm-vpn-private-key` | WireGuard private key generated locally for this pod |
 | `sxm-vpn-addresses` | the `/32` address Mullvad assigned to that key |
 
@@ -90,10 +118,13 @@ Two consequences of the killswitch, both handled in the manifest:
 
 ## Known constraints
 
-- One replica only: a second pod would log the same account in twice and burn a
-  device slot.
-- SiriusXM caps concurrent streams per account. Set `max_streams: 1` on the
-  Dispatcharr M3U account and keep Channel Shutdown Delay short.
+- One replica only: a second pod would log every account in twice and burn
+  device slots.
+- SiriusXM caps concurrent streams per account. Set `SXM_SESSIONS_PER_ACCOUNT` to
+  the real per-subscription allowance, `max_streams` on the Dispatcharr M3U
+  account to accounts × that allowance (otherwise Dispatcharr refuses the second
+  viewer before it ever reaches the proxy), and keep Channel Shutdown Delay
+  short.
 - Channel names come through verbatim from SiriusXM so name-matched tools
   (Ticker's satellite-radio auto-map + EPG fill) bind to them. `tvg-id` is
   `sxm-<channel id>`.
