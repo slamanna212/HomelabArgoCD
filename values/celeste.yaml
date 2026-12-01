@@ -23,6 +23,9 @@ resolver:
     enabled: false # true mounts AKV celeste-ytdlp-cookies (burner Google account)
 
 postgres:
+  monitoring:
+    podMonitor:
+      enabled: true
   instances: 1 # Longhorn already replicates the volume
   storage:
     size: 5Gi
