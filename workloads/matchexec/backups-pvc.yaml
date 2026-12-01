@@ -1,0 +1,20 @@
+# Backup volume shared by both web replicas and the scheduler (Settings > Backup/Restore and the
+# scheduler's automatic backups write here). Declared here rather than by the chart so it can
+# carry the k8up annotation that makes the nightly restic backup pick up the app's own dump files.
+#
+# ReadWriteMany is a hard requirement: several pods mount it at once. Longhorn serves RWX through
+# its share-manager (NFS), so the volume binds only after a share-manager pod is up.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matchexec-backups
+  namespace: matchexec
+  annotations:
+    k8up.io/backup: "true"
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi

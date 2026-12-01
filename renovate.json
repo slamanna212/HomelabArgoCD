@@ -83,6 +83,16 @@
       "registryUrlTemplate": "https://ghcr.io",
       "datasourceTemplate": "docker",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the MatchExec image tag in helm values (kept in sync with the chart targetRevision in apps/matchexec.yaml)",
+      "managerFilePatterns": ["/^values\\/matchexec\\.yaml$/"],
+      "matchStrings": ["tag: \"(?<currentValue>v[0-9.]+)\" # explicit pin"],
+      "depNameTemplate": "slamanna212/matchexec",
+      "registryUrlTemplate": "https://ghcr.io",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver"
     }
   ],
   "packageRules": [
@@ -131,6 +141,11 @@
       "matchPackageNames": ["ghcr.io/degoog-org/degoog"],
       "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/",
       "ignoreUnstable": true
+    },
+    {
+      "description": "MatchExec publishes per-arch tags (v0.9.0-amd64) next to its releases; only track plain vX.Y.Z",
+      "matchPackageNames": ["slamanna212/matchexec"],
+      "allowedVersions": "/^v\\d+\\.\\d+\\.\\d+$/"
     }
   ]
 }
