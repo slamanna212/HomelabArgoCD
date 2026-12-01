@@ -1,0 +1,35 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: matchexec
+  namespace: argocd
+  annotations:
+    # After matchexec-infra (wave 2): the migrate hook Job and the pods need the
+    # matchexec-db-app Secret and the matchexec-backups PVC to exist first.
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    # MatchExec's Helm chart ships in its own source repo (no chart repo), so this is a
+    # git-path Helm source pinned to the release tag.
+    - repoURL: https://github.com/slamanna212/MatchExec.git
+      targetRevision: v0.9.0
+      path: kubernetes/helm/matchexec
+      helm:
+        valueFiles:
+          - $values/values/matchexec.yaml
+    - repoURL: https://github.com/slamanna212/HomelabArgoCD.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: matchexec
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

@@ -1,0 +1,56 @@
+# MatchExec (split mode) — HomelabArgoCD overlay.
+#
+# Chart: kubernetes/helm/matchexec in the MatchExec repo, pinned by targetRevision in
+# apps/matchexec.yaml. Split mode = web/bot/scheduler/stats Deployments + a migrate hook Job
+# against an external Postgres (the CloudNativePG Cluster in workloads/matchexec/).
+#
+# No app secrets here on purpose: the Discord bot token and every other setting are entered in
+# the app's own UI and stored in Postgres (Sam, 2026-12-01), and ADMIN_PASSWORD is deliberately
+# unset, so /api/metrics is unauthenticated and the ServiceMonitor needs no authorization block.
+#
+# Rationale for the non-obvious values:
+#   * image.tag: pinned explicitly. "" would resolve to v<Chart.appVersion>, which ArgoCD cannot
+#     see change for a chart served from a git path — an app upgrade then silently keeps the old
+#     image. Kept in sync with targetRevision in apps/matchexec.yaml.
+#   * database.existingSecret: the CloudNativePG <cluster>-app Secret; key `uri` points at the
+#     read-write Service (matchexec-db-rw). Do not route this through a transaction-mode pooler:
+#     bot/scheduler hold advisory/leader locks and session state.
+#   * backups.persistence.existingClaim: the PVC is declared in
+#     workloads/matchexec/backups-pvc.yaml instead of by the chart, because k8up needs the
+#     k8up.io/backup annotation on it to back up the app's own pg_dump files. ReadWriteMany is
+#     required: both web replicas and the scheduler mount it at the same time.
+#   * env.TRUST_PROXY: the Cloudflare tunnel connector is one reverse proxy in front of the app,
+#     so the client address and public host arrive in X-Forwarded-For / X-Forwarded-Host. Without
+#     it every visitor shares one login rate-limit bucket and the CSRF host check compares against
+#     the in-cluster Service host.
+#   * env.PUBLIC_URL: absolute URLs the bot/scheduler put in Discord messages.
+mode: split
+
+image:
+  repository: ghcr.io/slamanna212/matchexec
+  tag: "v0.9.0" # explicit pin; keep in sync with targetRevision in apps/matchexec.yaml
+
+database:
+  existingSecret: matchexec-db-app
+  existingSecretKey: uri
+
+web:
+  replicas: 2
+
+backups:
+  persistence:
+    enabled: true
+    existingClaim: matchexec-backups
+    accessMode: ReadWriteMany
+    storageClass: longhorn
+    size: 10Gi
+
+env:
+  TRUST_PROXY: "true"
+  PUBLIC_URL: "https://hero.slama.vip"
+
+metrics:
+  serviceMonitor:
+    enabled: true # kube-prometheus-stack selects ServiceMonitors in every namespace, no labels needed
+  grafana:
+    dashboardConfigMap: true # grafana_dashboard="1"; the sidecar watches all namespaces

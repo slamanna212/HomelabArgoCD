@@ -1,0 +1,68 @@
+# NetworkPolicies for MatchExec. Ingress-only (egress stays open): the bot and stats processor
+# need the Discord gateway and AI provider APIs, and the web pods need nothing inbound except the
+# tunnel connector and Prometheus.
+#
+# Reachability model:
+#   web (3000)      <- cloudflared namespace (the Cloudflare tunnel connector), monitoring (scrape)
+#   postgres (5432) <- pods in this namespace (web/bot/scheduler/stats), CNPG operator (8000/5432)
+#   instance metrics (9187) <- monitoring
+# Kubelet probes are not matched by pod selectors; Cilium allows host->pod probe traffic.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: matchexec-web
+  namespace: matchexec
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: matchexec
+      app.kubernetes.io/component: web
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cloudflared
+      ports:
+        - {protocol: TCP, port: 3000}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 3000}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: matchexec-postgres
+  namespace: matchexec
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: matchexec-db
+  policyTypes: [Ingress]
+  ingress:
+    # Application traffic and instance-to-instance replication.
+    - from:
+        - podSelector: {}
+      ports:
+        - {protocol: TCP, port: 5432}
+    # CNPG operator: instance-manager status (8000) and PostgreSQL (5432).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+      ports:
+        - {protocol: TCP, port: 8000}
+        - {protocol: TCP, port: 5432}
+    # Prometheus scrapes the CNPG exporter sidecar.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 9187}

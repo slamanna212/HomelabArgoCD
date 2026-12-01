@@ -1,0 +1,39 @@
+# MatchExec's Postgres: one instance, because Longhorn already replicates the volume.
+# The app reads the connection string from the Secret CloudNativePG creates: matchexec-db-app
+# (key `uri`, pointing at the read-write Service matchexec-db-rw).
+#
+# k8up annotations (applied by CNPG to the instance pods AND their PVCs):
+#   - backupcommand / file-extension / backupcommand-container: k8up execs pg_dump in the pod and
+#     stores the dump, so the database gets a real logical backup every night.
+#   - k8up.io/backup: "false" keeps k8up off the PVC: a file-level copy of a live PGDATA is not
+#     consistent. The Schedule lives in workloads/matchexec/k8up-backup.yaml.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: matchexec-db
+  namespace: matchexec
+spec:
+  instances: 1
+  # Pinned PostgreSQL 18: the major MatchExec's chart is tested against (chart README), and the
+  # operator's own default image would otherwise float with the operator upgrade. Bump together
+  # with the chart, never by an automated dependency PR (a major change needs pg_upgrade).
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.4
+  bootstrap:
+    initdb:
+      database: matchexec
+      owner: matchexec
+  storage:
+    size: 5Gi
+    storageClass: longhorn
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  inheritedMetadata:
+    annotations:
+      k8up.io/backupcommand: "sh -c 'pg_dump --clean --if-exists -Fc matchexec'"
+      k8up.io/file-extension: ".dump"
+      k8up.io/backupcommand-container: postgres
+      k8up.io/backup: "false"

@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: matchexec-infra
+  namespace: argocd
+  annotations:
+    # Must sync after the CloudNativePG operator and External Secrets (CRDs).
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/slamanna212/HomelabArgoCD.git
+    targetRevision: main
+    path: workloads/matchexec
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: matchexec
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
