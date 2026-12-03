@@ -18,6 +18,14 @@ template:
         image: "ghcr.io/slamanna212/runnerimages/matchexec:run-46196993326"
         imagePullPolicy: Always
         command: ["/home/runner/run.sh"]
+        # The MatchExec unit-test job (vitest --coverage, 8 workers in CI) peaks around 7.3 GB.
+        # Without a request the scheduler treats runners as free and can place them on
+        # slama-read-k8work03v (8 GB). Suspected cause of runners dying mid-job with "The
+        # self-hosted runner lost communication with the server" (2026-12-02; node OOM not yet
+        # confirmed from work03v's kernel log). The request keeps runners on work01v / work04v.
+        resources:
+          requests:
+            memory: 10Gi
 
 minRunners: 2
 maxRunners: 10
