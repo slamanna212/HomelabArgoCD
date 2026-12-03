@@ -18,6 +18,11 @@ template:
         image: "ghcr.io/slamanna212/runnerimages/apogee:run-46196993326"
         imagePullPolicy: Always
         command: ["/home/runner/run.sh"]
+        # Same as rapture-matchexec: without a request the scheduler treats runners as free and
+        # can place them on slama-read-k8work03v (8 GB). The request keeps them on work01v / work04v.
+        resources:
+          requests:
+            memory: 10Gi
 
 minRunners: 1
 maxRunners: 10
