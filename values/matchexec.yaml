@@ -1,8 +1,9 @@
 # MatchExec (split mode) — HomelabArgoCD overlay.
 #
-# Chart: oci://ghcr.io/slamanna212/charts/matchexec, pinned by targetRevision in
-# apps/matchexec.yaml. Split mode = web/bot/scheduler/stats Deployments + a migrate hook Job
-# against an external Postgres (the CloudNativePG Cluster in workloads/matchexec/).
+# Chart: kubernetes/helm/matchexec in the MatchExec repo, read from the dev branch
+# (targetRevision in apps/matchexec.yaml). DEV image: ghcr.io/slamanna212/matchexec:dev.
+# Split mode = web/bot/scheduler/stats Deployments + a migrate hook Job against an external
+# Postgres (the CloudNativePG Cluster in workloads/matchexec/).
 #
 # No app secrets here on purpose: the Discord bot token and every other setting are entered in
 # the app's own UI and stored in Postgres (Sam, 2026-12-01), and ADMIN_PASSWORD is deliberately
@@ -28,7 +29,11 @@ mode: split
 
 image:
   repository: ghcr.io/slamanna212/matchexec
-  tag: "v0.9.1" # explicit pin; keep in sync with the chart targetRevision in apps/matchexec.yaml
+  # dev: rebuilt on every push to MatchExec's dev branch (same commit the chart comes from).
+  # A floating tag only moves the pod if it is restarted, so pullPolicy is Always here: a
+  # rollout (or `kubectl rollout restart`) then really pulls the newest dev build.
+  tag: "dev"
+  pullPolicy: Always
 
 database:
   existingSecret: matchexec-db-app
