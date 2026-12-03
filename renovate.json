@@ -146,6 +146,11 @@
       "description": "MatchExec publishes per-arch tags (v0.9.0-amd64) next to its releases; only track plain vX.Y.Z",
       "matchPackageNames": ["slamanna212/matchexec"],
       "allowedVersions": "/^v\\d+\\.\\d+\\.\\d+$/"
+    },
+    {
+      "description": "MatchExec runs the dev build by design (values/matchexec.yaml pins tag: dev); keep Renovate off it so a release-tag bump cannot silently replace the dev image",
+      "matchPackageNames": ["slamanna212/matchexec"],
+      "enabled": false
     }
   ]
 }

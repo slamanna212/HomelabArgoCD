@@ -12,14 +12,14 @@ metadata:
 spec:
   project: default
   sources:
-    # Published OCI chart (ghcr.io/slamanna212/charts/matchexec). Used instead of the
-    # chart directory in the MatchExec git repo because the committed Chart.yaml there is
-    # stale: at tag v0.9.1 it still reported version 0.9.0, while the packaged chart is
-    # correctly 0.9.1 (version AND appVersion). The git path would keep rendering
-    # appVersion 0.9.0, which is what the default image tag derives from.
-    - repoURL: ghcr.io/slamanna212/charts
-      chart: matchexec
-      targetRevision: "0.9.1"
+    # DEV build. Every push to MatchExec's dev branch runs .github/workflows/docker-build.yml,
+    # which publishes ghcr.io/slamanna212/matchexec:dev (multi-arch manifest assembled from
+    # dev-amd64 / dev-arm64). Only main pushes publish a packaged OCI chart (release.yml), so
+    # there is no dev chart in ghcr.io/slamanna212/charts: the chart is read straight from the
+    # dev branch git path, which keeps it and the image on the same commit.
+    - repoURL: https://github.com/slamanna212/MatchExec.git
+      targetRevision: dev
+      path: kubernetes/helm/matchexec
       helm:
         valueFiles:
           - $values/values/matchexec.yaml
