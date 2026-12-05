@@ -105,7 +105,10 @@ spec:
             description: "Resolver uptime went backwards. A restart empties the cache (and any restart loop means resolution is degraded) - check the resolver log for the reason."
 
         - alert: DNSSECBogusAnswers
-          expr: increase(opnsense_unbound_dns_answers_bogus_total{job="opnsense-exporter"}[15m]) > 0
+          # Single bogus answers are normal: domains with genuinely broken DNSSEC chains exist and
+          # one of those turns up most days. What matters is a burst, which means an upstream (or a
+          # middlebox on the WAN path) is tampering with answers rather than a broken zone.
+          expr: sum(increase(opnsense_unbound_dns_answers_bogus_total{job="opnsense-exporter"}[15m])) > 10
           for: 0m
           labels:
             severity: warning
