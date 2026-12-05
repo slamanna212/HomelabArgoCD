@@ -41,7 +41,7 @@ spec:
             # top passed domains). Backed by OPNsense's rolling query-stats DB, which is on
             # (Unbound > Advanced > Statistics). Costs ~1s of firewall CPU per poll -> 2m cadence.
             - --exporter.enable-unbound-qstats
-            - --collector.poll-interval-override=unbound=2m
+            - --collector.poll-interval-override=unbound_dns=2m
             - --web.listen-address=:8080
           env:
             - name: OPN2OTEL_OPS_API_KEY
