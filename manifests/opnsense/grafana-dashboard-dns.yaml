@@ -1421,7 +1421,7 @@ data:
         {
          "expr": "probe_success{job=\"dns-resolve\"}",
          "refId": "A",
-         "legendFormat": "{{probe_target}} / {{module}}",
+         "legendFormat": "{{probe_target}}",
          "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
@@ -1475,7 +1475,7 @@ data:
         {
          "expr": "probe_dns_lookup_time_seconds{job=\"dns-resolve\"}",
          "refId": "A",
-         "legendFormat": "{{probe_target}} / {{module}}",
+         "legendFormat": "{{probe_target}}",
          "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
