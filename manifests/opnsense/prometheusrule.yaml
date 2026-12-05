@@ -12,7 +12,7 @@ spec:
         # EVENT rules (fire once per transition, auto-resolve, one-shot Discord via
         # the WireGuardVPN.* alertmanager route -> discord-vpn receiver, send_resolved: false)
         - alert: WireGuardVPNPeerConnected
-          expr: opnsense_wireguard_peer_last_handshake_seconds > 0 and (time() - opnsense_wireguard_peer_last_handshake_seconds) < 300 and opnsense_wireguard_peer_last_handshake_seconds offset 5m == 0
+          expr: opnsense_wireguard_peer_last_handshake_timestamp_seconds > 0 and (time() - opnsense_wireguard_peer_last_handshake_timestamp_seconds) < 300 and opnsense_wireguard_peer_last_handshake_timestamp_seconds offset 5m == 0
           for: 0s
           labels:
             severity: info
@@ -32,7 +32,7 @@ spec:
         # Long-absence escalation: fires only for peers that HAVE connected before
         # (handshake > 0), so never-connected/idle devices never trigger it.
         - alert: WireGuardVPNPeerOffline
-          expr: opnsense_wireguard_peer_status == 0 and opnsense_wireguard_peer_last_handshake_seconds > 0
+          expr: opnsense_wireguard_peer_status == 0 and opnsense_wireguard_peer_last_handshake_timestamp_seconds > 0
           for: 24h
           labels:
             severity: warning
@@ -59,3 +59,105 @@ spec:
           annotations:
             summary: "OPNsense exporter is down"
             description: "No metrics received from the OPNsense exporter for 5 minutes."
+    - name: opnsense.dns
+      rules:
+        # ---- DNS is a single point of failure since 2026-12-05 -------------------------------
+        # AdGuard Home was retired; every client in the estate now resolves through Unbound on
+        # the router. Before this, a dead resolver left a second one answering. Anything in this
+        # group is therefore outage-grade, not cosmetic.
+        - alert: UnboundDNSServiceDown
+          expr: opnsense_unbound_dns_service_running{job="opnsense-exporter"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Unbound DNS is not running on OPNsense"
+            description: "opnsense_unbound_dns_service_running is 0. No client in the estate can resolve names until the resolver is back (AdGuard Home was retired 2026-12-05)."
+
+        - alert: DNSResolutionFailing
+          expr: min by (probe_target, module) (probe_success{job="dns-resolve"}) == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "DNS resolution failing from {{ $labels.probe_target }}"
+            description: "blackbox has failed the {{ $labels.module }} resolution check against {{ $labels.probe_target }} for 3m. This is an end-to-end failure from inside the cluster, independent of the exporter's own API reads."
+
+        - alert: DNSResolutionSlow
+          expr: max by (probe_target) (probe_dns_lookup_time_seconds{job="dns-resolve"}) > 0.5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DNS lookups slow from {{ $labels.probe_target }}"
+            description: "Uncached lookups take more than 500ms for 10m at {{ $labels.probe_target }}. Usually a DoT upstream problem or a cache that is not being used."
+
+        - alert: UnboundRestarted
+          expr: changes(opnsense_unbound_dns_uptime_seconds{job="opnsense-exporter"}[15m]) > 0
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Unbound restarted in the last 15m"
+            description: "Resolver uptime went backwards. A restart empties the cache (and any restart loop means resolution is degraded) - check the resolver log for the reason."
+
+        - alert: DNSSECBogusAnswers
+          expr: increase(opnsense_unbound_dns_answers_bogus_total{job="opnsense-exporter"}[15m]) > 0
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DNSSEC validation failures at the resolver"
+            description: "Unbound returned bogus answers in the last 15m. Either a legitimate domain has a broken DNSSEC chain or an upstream is tampering/truncating answers - check tls upstreams before touching DNSSEC settings."
+
+        - alert: DNSBlocklistDisabled
+          expr: opnsense_unbound_dns_blocklist_enabled{job="opnsense-exporter"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Unbound DNS blocklists are disabled"
+            description: "The DNSBL policy is not enabled, so ad/tracker/threat filtering is off for the whole estate."
+
+        - alert: DNSBlocklistRefreshStalled
+          expr: opnsense_cron_job_status{job="opnsense-exporter",command="unbound dnsbl"} == 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Unbound DNSBL refresh job is disabled or failing"
+            description: "The 'unbound dnsbl' cron job is not enabled (or not reporting). Lists stop updating, and a stale threat-intel list silently stops catching new domains."
+
+        - alert: DNSUpstreamLame
+          expr: max by (host) (opnsense_unbound_dns_infra_host_lame{job="opnsense-exporter"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Unbound upstream {{ $labels.host }} marked lame"
+            description: "Unbound has stopped trusting {{ $labels.host }} for at least one zone. RTT stays healthy while resolution through that server fails - this signal does not show up as latency."
+
+        - alert: DNSUpstreamEDNSBroken
+          expr: max by (host) (opnsense_unbound_dns_infra_host_edns_broken{job="opnsense-exporter"}) == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "EDNS broken to upstream {{ $labels.host }}"
+            description: "EDNS-bearing queries to {{ $labels.host }} are being dropped in transit. DNSSEC silently degrades and Unbound falls back to smaller payloads - usually a middlebox or MTU problem on the WAN path."
+
+        - alert: DNSQueryRateZero
+          expr: sum(rate(opnsense_unbound_dns_queries_total{job="opnsense-exporter"}[10m])) == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Unbound has served no queries for 10m"
+            description: "The resolver is up but no client is reaching it (or the exporter cannot read the counters). Cross-check DNSResolutionFailing - if the probe is also failing, clients are unable to resolve."
+
+        # ---- DNS enforcement feed (2026-12-05) ----------------------------------------------
+        # Clients are forced onto Unbound: port 53 to a WAN address is NAT-redirected to the
+        # gateway and 853 is blocked. A device that keeps retrying encrypted DNS shows up in the
+        # filter log (the 853 block rules have log=1) and is tracked on the DNS dashboard's
+        # Enforcement row via Loki. Not alerted: a single attempt is normal (Android Private DNS
+        # probing), sustained volume is a device that will not respect DHCP DNS.

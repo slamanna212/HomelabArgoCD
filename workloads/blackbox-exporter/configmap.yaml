@@ -60,3 +60,29 @@ data:
           body_size_limit: 2MB
           fail_if_body_json_not_matches_cel: >-
             type(body.results) == list && body.results.size() > 0 && type(body.results[0]) == map && type(body.results[0].url) == string && body.results[0].url != ""
+      # DNS resolution checks. Since 2026-12-05 Unbound on the router is the ONLY resolver in
+      # the estate (AdGuard Home retired), so "does DNS resolve" is now a first-class probe.
+      # blackbox checks the rcode, not the answer: NOERROR for any qtype means the resolver
+      # answered. dns_public asks a name that can only come from upstream recursion; dns_internal
+      # asks a split-horizon name that must be answered from a Unbound host override, which
+      # catches the failure mode where blocklists/local-data get clobbered but the service stays up.
+      dns_public:
+        prober: dns
+        timeout: 5s
+        dns:
+          query_name: example.com
+          query_type: A
+          transport_protocol: udp
+          preferred_ip_protocol: ip4
+          valid_rcodes:
+            - NOERROR
+      dns_internal:
+        prober: dns
+        timeout: 5s
+        dns:
+          query_name: home.int.slamanna.com
+          query_type: A
+          transport_protocol: udp
+          preferred_ip_protocol: ip4
+          valid_rcodes:
+            - NOERROR

@@ -1,0 +1,2000 @@
+# Grafana dashboard: Unbound DNS (OPNsense resolver)
+#
+# Added 2026-12-05 with the DNS consolidation: AdGuard Home was retired and every client in the
+# estate now resolves through Unbound on the router, with DoT to 1.1.1.1 / 9.9.9.9 upstream and
+# Unbound's own blocklists. This dashboard is the observability half of that change.
+#
+# Metric source: opnsense2otel (rknightion/opnsense2otel) scraped as job="opnsense-exporter".
+# The 7-day DNSBL panels come from OPNsense's own rolling query-stats DB, so they survive restarts
+# and do not depend on raw query logging being enabled.
+# Loki panels read job="network-syslog" (OPNsense filter log through syslog-ng) and show devices
+# still trying encrypted DNS after the 853 block rules went in.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unbound-dns-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: '1'
+  annotations:
+    grafana_folder: OPNsense
+data:
+  unbound-dns.json: |
+    {
+     "annotations": {
+      "list": []
+     },
+     "editable": true,
+     "graphTooltip": 1,
+     "links": [],
+     "panels": [
+      {
+       "id": 2001,
+       "type": "row",
+       "title": "Resolver health",
+       "collapsed": false,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+       },
+       "panels": []
+      },
+      {
+       "id": 2002,
+       "type": "stat",
+       "title": "Queries/sec",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+       },
+       "targets": [
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_queries_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2003,
+       "type": "stat",
+       "title": "Cache hit ratio",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+       },
+       "targets": [
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_cache_hits_total{job=\"opnsense-exporter\"}[5m])) / clamp_min(sum(rate(opnsense_unbound_dns_cache_hits_total{job=\"opnsense-exporter\"}[5m])) + sum(rate(opnsense_unbound_dns_cache_miss_total{job=\"opnsense-exporter\"}[5m])), 0.0001)",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2004,
+       "type": "stat",
+       "title": "Blocked (7d share)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+       },
+       "targets": [
+        {
+         "expr": "opnsense_unbound_dns_qstats_queries_7d{job=\"opnsense-exporter\",result=\"blocked\"} / clamp_min(opnsense_unbound_dns_qstats_queries_total_7d{job=\"opnsense-exporter\"}, 1)",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2005,
+       "type": "stat",
+       "title": "Blocklist entries",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+       },
+       "targets": [
+        {
+         "expr": "opnsense_unbound_dns_dnsbl_blocklist_size{job=\"opnsense-exporter\"}",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2006,
+       "type": "stat",
+       "title": "Uptime",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+       },
+       "targets": [
+        {
+         "expr": "opnsense_unbound_dns_uptime_seconds{job=\"opnsense-exporter\"}",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2007,
+       "type": "stat",
+       "title": "TCP usage",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+       },
+       "targets": [
+        {
+         "expr": "opnsense_unbound_dns_tcp_usage_ratio{job=\"opnsense-exporter\"}",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2008,
+       "type": "timeseries",
+       "title": "Query rate by protocol",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 5
+       },
+       "targets": [
+        {
+         "expr": "sum by (protocol) (rate(opnsense_unbound_dns_queries_by_protocol_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "A",
+         "legendFormat": "{{protocol}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2009,
+       "type": "timeseries",
+       "title": "Query rate by type (top 8)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 5
+       },
+       "targets": [
+        {
+         "expr": "topk(8, sum by (type) (rate(opnsense_unbound_dns_queries_by_type_total{job=\"opnsense-exporter\"}[5m])))",
+         "refId": "A",
+         "legendFormat": "{{type}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2010,
+       "type": "timeseries",
+       "title": "Answers by rcode",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 5
+       },
+       "targets": [
+        {
+         "expr": "sum by (rcode) (rate(opnsense_unbound_dns_answers_by_rcode_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "A",
+         "legendFormat": "{{rcode}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2011,
+       "type": "timeseries",
+       "title": "Cache hits vs misses",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 13
+       },
+       "targets": [
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_cache_hits_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "A",
+         "legendFormat": "hits",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        },
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_cache_miss_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "B",
+         "legendFormat": "misses",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2012,
+       "type": "timeseries",
+       "title": "Recursion latency",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 13
+       },
+       "targets": [
+        {
+         "expr": "histogram_quantile(0.50, sum by (le) (rate(opnsense_unbound_dns_recursion_time_seconds_bucket{job=\"opnsense-exporter\"}[5m])))",
+         "refId": "A",
+         "legendFormat": "p50",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        },
+        {
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(opnsense_unbound_dns_recursion_time_seconds_bucket{job=\"opnsense-exporter\"}[5m])))",
+         "refId": "B",
+         "legendFormat": "p95",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        },
+        {
+         "expr": "histogram_quantile(0.99, sum by (le) (rate(opnsense_unbound_dns_recursion_time_seconds_bucket{job=\"opnsense-exporter\"}[5m])))",
+         "refId": "C",
+         "legendFormat": "p99",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2013,
+       "type": "row",
+       "title": "Filtering - 7 day DNSBL stats",
+       "collapsed": false,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 21
+       },
+       "panels": []
+      },
+      {
+       "id": 2014,
+       "type": "bargauge",
+       "title": "DNSBL outcomes (7d)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 22
+       },
+       "targets": [
+        {
+         "expr": "opnsense_unbound_dns_qstats_queries_7d{job=\"opnsense-exporter\"}",
+         "refId": "A",
+         "legendFormat": "{{result}}",
+         "instant": true,
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        }
+       }
+      },
+      {
+       "id": 2015,
+       "type": "table",
+       "title": "Top blocked domains (7d)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 6,
+        "y": 22
+       },
+       "targets": [
+        {
+         "expr": "topk(15, opnsense_unbound_dns_qstats_top_domain_queries_7d{job=\"opnsense-exporter\",result=\"blocked\"})",
+         "refId": "A",
+         "format": "table",
+         "instant": true,
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "align": "auto"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "showHeader": true,
+        "sortBy": [
+         {
+          "displayName": "Value",
+          "desc": true
+         }
+        ]
+       }
+      },
+      {
+       "id": 2016,
+       "type": "table",
+       "title": "Top passed domains (7d)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 15,
+        "y": 22
+       },
+       "targets": [
+        {
+         "expr": "topk(15, opnsense_unbound_dns_qstats_top_domain_queries_7d{job=\"opnsense-exporter\",result=\"passed\"})",
+         "refId": "A",
+         "format": "table",
+         "instant": true,
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "align": "auto"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "showHeader": true,
+        "sortBy": [
+         {
+          "displayName": "Value",
+          "desc": true
+         }
+        ]
+       }
+      },
+      {
+       "id": 2017,
+       "type": "timeseries",
+       "title": "Blocked vs resolved (rcode view)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 30
+       },
+       "targets": [
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_answers_by_rcode_total{job=\"opnsense-exporter\",rcode=\"NXDOMAIN\"}[5m]))",
+         "refId": "A",
+         "legendFormat": "NXDOMAIN (blocks + dead names)",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        },
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_answers_by_rcode_total{job=\"opnsense-exporter\",rcode=\"NOERROR\"}[5m]))",
+         "refId": "B",
+         "legendFormat": "NOERROR",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2018,
+       "type": "timeseries",
+       "title": "Discarded / unwanted",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 30
+       },
+       "targets": [
+        {
+         "expr": "sum by (type) (rate(opnsense_unbound_dns_unwanted_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "A",
+         "legendFormat": "{{type}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2019,
+       "type": "row",
+       "title": "DNSSEC and upstream health",
+       "collapsed": false,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 38
+       },
+       "panels": []
+      },
+      {
+       "id": 2020,
+       "type": "timeseries",
+       "title": "DNSSEC validation",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 39
+       },
+       "targets": [
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_answers_secure_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "A",
+         "legendFormat": "secure",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        },
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_answers_bogus_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "B",
+         "legendFormat": "bogus",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2021,
+       "type": "stat",
+       "title": "Bogus share",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 39
+       },
+       "targets": [
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_answers_bogus_total{job=\"opnsense-exporter\"}[15m])) / clamp_min(sum(rate(opnsense_unbound_dns_validation_operations_total{job=\"opnsense-exporter\"}[15m])), 0.0001)",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2022,
+       "type": "stat",
+       "title": "Validator ops/sec",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 39
+       },
+       "targets": [
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_validation_operations_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2023,
+       "type": "stat",
+       "title": "Lame upstreams",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 39
+       },
+       "targets": [
+        {
+         "expr": "count(max by (host) (opnsense_unbound_dns_infra_host_lame{job=\"opnsense-exporter\"}) == 1) or on() vector(0)",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2024,
+       "type": "stat",
+       "title": "EDNS-broken upstreams",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 39
+       },
+       "targets": [
+        {
+         "expr": "count(max by (host) (opnsense_unbound_dns_infra_host_edns_broken{job=\"opnsense-exporter\"}) == 1) or on() vector(0)",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2025,
+       "type": "timeseries",
+       "title": "Upstream RTT (infra cache)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 47
+       },
+       "targets": [
+        {
+         "expr": "opnsense_unbound_dns_infra_rtt_seconds{job=\"opnsense-exporter\"}",
+         "refId": "A",
+         "legendFormat": "{{host}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2026,
+       "type": "row",
+       "title": "Enforcement - devices bypassing DNS",
+       "collapsed": false,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 55
+       },
+       "panels": []
+      },
+      {
+       "id": 2027,
+       "type": "timeseries",
+       "title": "Encrypted-DNS (853) block hits",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 0,
+        "y": 56
+       },
+       "targets": [
+        {
+         "expr": "sum(count_over_time({job=\"network-syslog\"} |= \"853\" |= \",block,\" [5m]))",
+         "refId": "A",
+         "legendFormat": "blocked flows / 5m",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2028,
+       "type": "timeseries",
+       "title": "Block hits by source",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 10,
+        "y": 56
+       },
+       "targets": [
+        {
+         "expr": "sum by (src) (count_over_time({job=\"network-syslog\"} |= \"853\" |= \",block,\" [5m]))",
+         "refId": "A",
+         "legendFormat": "{{src}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2029,
+       "type": "logs",
+       "title": "Recent 853 block events",
+       "datasource": {
+        "type": "loki",
+        "uid": "loki"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 56
+       },
+       "targets": [
+        {
+         "expr": "{job=\"network-syslog\"} |= \"853\" |= \",block,\"",
+         "refId": "A",
+         "datasource": {
+          "type": "loki",
+          "uid": "loki"
+         }
+        }
+       ],
+       "options": {
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true,
+        "enableLogDetails": true
+       }
+      },
+      {
+       "id": 2030,
+       "type": "row",
+       "title": "Resolution probes (from the cluster)",
+       "collapsed": false,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 64
+       },
+       "panels": []
+      },
+      {
+       "id": 2031,
+       "type": "stat",
+       "title": "Resolvers answering",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 65
+       },
+       "targets": [
+        {
+         "expr": "min(probe_success{job=\"dns-resolve\"})",
+         "refId": "A",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "color": {
+          "mode": "palette-classic"
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ],
+         "fields": "",
+         "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+       }
+      },
+      {
+       "id": 2032,
+       "type": "timeseries",
+       "title": "Probe success",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 4,
+        "y": 65
+       },
+       "targets": [
+        {
+         "expr": "probe_success{job=\"dns-resolve\"}",
+         "refId": "A",
+         "legendFormat": "{{probe_target}} / {{module}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2033,
+       "type": "timeseries",
+       "title": "Lookup time",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 14,
+        "y": 65
+       },
+       "targets": [
+        {
+         "expr": "probe_dns_lookup_time_seconds{job=\"dns-resolve\"}",
+         "refId": "A",
+         "legendFormat": "{{probe_target}} / {{module}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2034,
+       "type": "row",
+       "title": "Resolver internals",
+       "collapsed": false,
+       "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 73
+       },
+       "panels": []
+      },
+      {
+       "id": 2035,
+       "type": "timeseries",
+       "title": "Cache entries by type",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 74
+       },
+       "targets": [
+        {
+         "expr": "opnsense_unbound_dns_cache_count{job=\"opnsense-exporter\"}",
+         "refId": "A",
+         "legendFormat": "{{cache}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2036,
+       "type": "timeseries",
+       "title": "Request list (current / max)",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 74
+       },
+       "targets": [
+        {
+         "expr": "max by (scope) (opnsense_unbound_dns_request_list_current{job=\"opnsense-exporter\"})",
+         "refId": "A",
+         "legendFormat": "current {{scope}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        },
+        {
+         "expr": "max(opnsense_unbound_dns_request_list_max{job=\"opnsense-exporter\"})",
+         "refId": "B",
+         "legendFormat": "max",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2037,
+       "type": "timeseries",
+       "title": "Memory by component",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 74
+       },
+       "targets": [
+        {
+         "expr": "opnsense_unbound_dns_memory_bytes{job=\"opnsense-exporter\"}",
+         "refId": "A",
+         "legendFormat": "{{component}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2038,
+       "type": "timeseries",
+       "title": "Timeouts and drops",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 82
+       },
+       "targets": [
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_queries_timed_out_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "A",
+         "legendFormat": "timed out",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        },
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_queries_discard_timeout_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "B",
+         "legendFormat": "discarded",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        },
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_queries_wait_limit_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "C",
+         "legendFormat": "wait limit",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        },
+        {
+         "expr": "sum(rate(opnsense_unbound_dns_queries_ip_ratelimited_total{job=\"opnsense-exporter\"}[5m]))",
+         "refId": "D",
+         "legendFormat": "IP ratelimited",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 2039,
+       "type": "timeseries",
+       "title": "Upstream RTO",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 82
+       },
+       "targets": [
+        {
+         "expr": "opnsense_unbound_dns_infra_rto_seconds{job=\"opnsense-exporter\"}",
+         "refId": "A",
+         "legendFormat": "{{host}}",
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         }
+        }
+       ],
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "drawStyle": "line",
+          "lineWidth": 1,
+          "fillOpacity": 10,
+          "showPoints": "never",
+          "spanNulls": false
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "showLegend": true,
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      }
+     ],
+     "refresh": "30s",
+     "schemaVersion": 39,
+     "tags": [
+      "dns",
+      "unbound",
+      "opnsense"
+     ],
+     "templating": {
+      "list": []
+     },
+     "time": {
+      "from": "now-6h",
+      "to": "now"
+     },
+     "timezone": "browser",
+     "title": "Unbound DNS",
+     "uid": "unbound-dns",
+     "version": 1
+    }

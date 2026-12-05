@@ -12,23 +12,44 @@ spec:
     metadata:
       labels:
         app: opnsense-exporter
+      annotations:
+        # Exporter swap 2026-12-05: AthennaMind/opnsense-exporter 0.0.16 -> rknightion/opnsense2otel.
+        # Same Deployment/Service/ServiceMonitor names so the Prometheus job label stays
+        # "opnsense-exporter" and existing panels/alerts keep matching. Metric-name deltas are
+        # handled in grafana-dashboard.yaml and prometheusrule.yaml:
+        #   firewall_*_packets        -> firewall_*_packets_total
+        #   wireguard_peer_last_handshake_seconds -> wireguard_peer_last_handshake_timestamp_seconds
+        #   unbound_dns_answer_{secure,bogus}_total -> unbound_dns_answers_{secure,bogus}_total
+        # Reason: the old exporter exposed only 3 Unbound metrics; this one covers all 51 plus
+        # blocklist size and 7-day DNSBL query stats (the "which domains are blocked" leaderboard).
     spec:
       containers:
         - name: opnsense-exporter
-          image: ghcr.io/athennamind/opnsense-exporter:0.0.16
+          image: ghcr.io/rknightion/opnsense2otel:5.4.1
           args:
             - --opnsense.protocol=https
             - --opnsense.address=10.1.10.1
             - --opnsense.insecure
+            # 4 in-flight API calls max: this is a small appliance also running the resolver.
+            - --opnsense.max-concurrent-requests=4
             - --exporter.instance-label=opnsense
+            # Upstream health from Unbound's infra cache: RTT per resolver plus lame/EDNS-broken
+            # flags. This is the only signal that catches a DoT upstream that answers but is
+            # DNSSEC-lame or has its EDNS payload eaten in transit.
+            - --exporter.enable-unbound-infra
+            # Blocklist size + 7-day DNSBL query stats (passed/blocked totals, top blocked and
+            # top passed domains). Backed by OPNsense's rolling query-stats DB, which is on
+            # (Unbound > Advanced > Statistics). Costs ~1s of firewall CPU per poll -> 2m cadence.
+            - --exporter.enable-unbound-qstats
+            - --collector.poll-interval-override=unbound=2m
             - --web.listen-address=:8080
           env:
-            - name: OPNSENSE_EXPORTER_OPS_API_KEY
+            - name: OPN2OTEL_OPS_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: opnsense-exporter-config
                   key: api-key
-            - name: OPNSENSE_EXPORTER_OPS_API_SECRET
+            - name: OPN2OTEL_OPS_API_SECRET
               valueFrom:
                 secretKeyRef:
                   name: opnsense-exporter-config
@@ -36,10 +57,20 @@ spec:
           ports:
             - name: metrics
               containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 30
           resources:
             requests:
-              cpu: 10m
-              memory: 32Mi
+              cpu: 20m
+              memory: 64Mi
             limits:
-              cpu: 100m
-              memory: 128Mi
+              cpu: 300m
+              memory: 256Mi

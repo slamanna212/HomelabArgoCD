@@ -123,3 +123,64 @@ spec:
         - http://degoog.degoog.svc.cluster.local:4444/api/search?q=kubernetes&format=json
       labels:
         probe_target: Degoog search
+
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: dns-resolve-unbound-lan
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: dns-resolve
+  interval: 30s
+  module: dns_public
+  prober:
+    url: blackbox-exporter.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - 10.1.10.1
+      labels:
+        probe_target: "Unbound (LAN gateway)"
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: dns-resolve-unbound-k8s
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: dns-resolve
+  interval: 30s
+  module: dns_public
+  prober:
+    url: blackbox-exporter.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - 10.1.20.1
+      labels:
+        probe_target: "Unbound (K8s gateway)"
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: dns-resolve-unbound-override
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: dns-resolve
+  interval: 30s
+  module: dns_internal
+  prober:
+    url: blackbox-exporter.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - 10.1.10.1
+      labels:
+        probe_target: "Unbound host override"
