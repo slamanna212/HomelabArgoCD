@@ -26,12 +26,13 @@ spec:
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
-      # Bitwarden (Vaultwarden) is LAN-only and split-horizon: the name lives in
-      # AdGuard (10.1.10.4/.5) -> 10.1.10.20, but cluster DNS forwards to Unbound
-      # (10.1.10.1), which answers NODATA for it, and public DNS resolves it to
-      # Cloudflare where the tunnel 502s (origin TLS vs IP). Pinning the single
-      # name here is deliberate: a zone-wide Unbound private-domain entry for
-      # slamautils.com is wrong because several names in that zone are public-only.
+      # Bitwarden (Vaultwarden) is LAN-only and split-horizon. Since 2026-12-05 the
+      # answer comes from a Unbound host override at the resolver (valkyrie.slamautils.com
+      # -> 10.1.10.20), so this pin is belt-and-braces rather than the only source of
+      # truth; public DNS still resolves the name to Cloudflare where the tunnel 502s
+      # (origin TLS vs IP). Keeping it scoped to the single name is deliberate: a
+      # zone-wide Unbound private-domain entry for slamautils.com would be wrong because
+      # several names in that zone are public-only.
       hostAliases:
         - ip: "10.1.10.20"
           hostnames:
