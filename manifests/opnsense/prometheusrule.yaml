@@ -129,22 +129,22 @@ spec:
             description: "The 'unbound dnsbl' cron job is not enabled (or not reporting). Lists stop updating, and a stale threat-intel list silently stops catching new domains."
 
         - alert: DNSUpstreamLame
-          expr: max by (host) (opnsense_unbound_dns_infra_host_lame{job="opnsense-exporter"}) == 1
+          expr: max by (ip) (opnsense_unbound_dns_infra_host_lame{job="opnsense-exporter"}) == 1
           for: 15m
           labels:
             severity: warning
           annotations:
-            summary: "Unbound upstream {{ $labels.host }} marked lame"
-            description: "Unbound has stopped trusting {{ $labels.host }} for at least one zone. RTT stays healthy while resolution through that server fails - this signal does not show up as latency."
+            summary: "Unbound upstream {{ $labels.ip }} marked lame"
+            description: "Unbound has stopped trusting {{ $labels.ip }} for at least one zone. RTT stays healthy while resolution through that server fails - this signal does not show up as latency."
 
         - alert: DNSUpstreamEDNSBroken
-          expr: max by (host) (opnsense_unbound_dns_infra_host_edns_broken{job="opnsense-exporter"}) == 1
+          expr: max by (ip) (opnsense_unbound_dns_infra_host_edns_broken{job="opnsense-exporter"}) == 1
           for: 30m
           labels:
             severity: warning
           annotations:
-            summary: "EDNS broken to upstream {{ $labels.host }}"
-            description: "EDNS-bearing queries to {{ $labels.host }} are being dropped in transit. DNSSEC silently degrades and Unbound falls back to smaller payloads - usually a middlebox or MTU problem on the WAN path."
+            summary: "EDNS broken to upstream {{ $labels.ip }}"
+            description: "EDNS-bearing queries to {{ $labels.ip }} are being dropped in transit. DNSSEC silently degrades and Unbound falls back to smaller payloads - usually a middlebox or MTU problem on the WAN path."
 
         - alert: DNSQueryRateZero
           expr: sum(rate(opnsense_unbound_dns_queries_total{job="opnsense-exporter"}[10m])) == 0

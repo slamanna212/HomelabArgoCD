@@ -5,10 +5,14 @@
 # Unbound's own blocklists. This dashboard is the observability half of that change.
 #
 # Metric source: opnsense2otel (rknightion/opnsense2otel) scraped as job="opnsense-exporter".
-# The 7-day DNSBL panels come from OPNsense's own rolling query-stats DB, so they survive restarts
-# and do not depend on raw query logging being enabled.
-# Loki panels read job="network-syslog" (OPNsense filter log through syslog-ng) and show devices
-# still trying encrypted DNS after the 853 block rules went in.
+# The 7-day DNSBL panels come from OPNsense's own rolling query-stats DB (it survives restarts and
+# does not depend on raw query logging being enabled), so "top blocked domains" works without
+# turning on the expensive per-query log.
+#
+# Per-device DNS-bypass attribution (who keeps trying 853/DoH after the block rules) is NOT on
+# this board: it needs the OPNsense filter log in Loki, and the syslog-ng -> promtail -> Loki leg
+# is currently not delivering (checked 2026-12-05: a probe packet sent to 10.1.20.203:1514 never
+# reaches Loki). Fix that leg first, then add the Loki panels.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -174,7 +178,7 @@ data:
        },
        "targets": [
         {
-         "expr": "opnsense_unbound_dns_qstats_queries_7d{job=\"opnsense-exporter\",result=\"blocked\"} / clamp_min(opnsense_unbound_dns_qstats_queries_total_7d{job=\"opnsense-exporter\"}, 1)",
+         "expr": "sum(opnsense_unbound_dns_qstats_queries_7d{job=\"opnsense-exporter\",result=\"blocked\"}) / clamp_min(sum(opnsense_unbound_dns_qstats_queries_total_7d{job=\"opnsense-exporter\"}), 1)",
          "refId": "A",
          "datasource": {
           "type": "prometheus",
@@ -1171,7 +1175,7 @@ data:
        },
        "targets": [
         {
-         "expr": "count(max by (host) (opnsense_unbound_dns_infra_host_lame{job=\"opnsense-exporter\"}) == 1) or on() vector(0)",
+         "expr": "count(max by (ip) (opnsense_unbound_dns_infra_host_lame{job=\"opnsense-exporter\"}) == 1) or on() vector(0)",
          "refId": "A",
          "datasource": {
           "type": "prometheus",
@@ -1230,7 +1234,7 @@ data:
        },
        "targets": [
         {
-         "expr": "count(max by (host) (opnsense_unbound_dns_infra_host_edns_broken{job=\"opnsense-exporter\"}) == 1) or on() vector(0)",
+         "expr": "count(max by (ip) (opnsense_unbound_dns_infra_host_edns_broken{job=\"opnsense-exporter\"}) == 1) or on() vector(0)",
          "refId": "A",
          "datasource": {
           "type": "prometheus",
@@ -1291,7 +1295,7 @@ data:
         {
          "expr": "opnsense_unbound_dns_infra_rtt_seconds{job=\"opnsense-exporter\"}",
          "refId": "A",
-         "legendFormat": "{{host}}",
+         "legendFormat": "{{ip}}",
          "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
@@ -1328,158 +1332,6 @@ data:
        }
       },
       {
-       "id": 2026,
-       "type": "row",
-       "title": "Enforcement - devices bypassing DNS",
-       "collapsed": false,
-       "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 55
-       },
-       "panels": []
-      },
-      {
-       "id": 2027,
-       "type": "timeseries",
-       "title": "Encrypted-DNS (853) block hits",
-       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-       },
-       "gridPos": {
-        "h": 8,
-        "w": 10,
-        "x": 0,
-        "y": 56
-       },
-       "targets": [
-        {
-         "expr": "sum(count_over_time({job=\"network-syslog\"} |= \"853\" |= \",block,\" [5m]))",
-         "refId": "A",
-         "legendFormat": "blocked flows / 5m",
-         "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-         }
-        }
-       ],
-       "fieldConfig": {
-        "defaults": {
-         "unit": "short",
-         "custom": {
-          "drawStyle": "line",
-          "lineWidth": 1,
-          "fillOpacity": 10,
-          "showPoints": "never",
-          "spanNulls": false
-         }
-        },
-        "overrides": []
-       },
-       "options": {
-        "legend": {
-         "displayMode": "table",
-         "placement": "bottom",
-         "showLegend": true,
-         "calcs": [
-          "lastNotNull",
-          "max"
-         ]
-        },
-        "tooltip": {
-         "mode": "multi",
-         "sort": "desc"
-        }
-       }
-      },
-      {
-       "id": 2028,
-       "type": "timeseries",
-       "title": "Block hits by source",
-       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-       },
-       "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 10,
-        "y": 56
-       },
-       "targets": [
-        {
-         "expr": "sum by (src) (count_over_time({job=\"network-syslog\"} |= \"853\" |= \",block,\" [5m]))",
-         "refId": "A",
-         "legendFormat": "{{src}}",
-         "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
-         }
-        }
-       ],
-       "fieldConfig": {
-        "defaults": {
-         "unit": "short",
-         "custom": {
-          "drawStyle": "line",
-          "lineWidth": 1,
-          "fillOpacity": 10,
-          "showPoints": "never",
-          "spanNulls": false
-         }
-        },
-        "overrides": []
-       },
-       "options": {
-        "legend": {
-         "displayMode": "table",
-         "placement": "bottom",
-         "showLegend": true,
-         "calcs": [
-          "lastNotNull",
-          "max"
-         ]
-        },
-        "tooltip": {
-         "mode": "multi",
-         "sort": "desc"
-        }
-       }
-      },
-      {
-       "id": 2029,
-       "type": "logs",
-       "title": "Recent 853 block events",
-       "datasource": {
-        "type": "loki",
-        "uid": "loki"
-       },
-       "gridPos": {
-        "h": 8,
-        "w": 6,
-        "x": 18,
-        "y": 56
-       },
-       "targets": [
-        {
-         "expr": "{job=\"network-syslog\"} |= \"853\" |= \",block,\"",
-         "refId": "A",
-         "datasource": {
-          "type": "loki",
-          "uid": "loki"
-         }
-        }
-       ],
-       "options": {
-        "showTime": true,
-        "sortOrder": "Descending",
-        "wrapLogMessage": true,
-        "enableLogDetails": true
-       }
-      },
-      {
        "id": 2030,
        "type": "row",
        "title": "Resolution probes (from the cluster)",
@@ -1488,7 +1340,7 @@ data:
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 55
        },
        "panels": []
       },
@@ -1504,7 +1356,7 @@ data:
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 65
+        "y": 56
        },
        "targets": [
         {
@@ -1563,7 +1415,7 @@ data:
         "h": 8,
         "w": 10,
         "x": 4,
-        "y": 65
+        "y": 56
        },
        "targets": [
         {
@@ -1617,7 +1469,7 @@ data:
         "h": 8,
         "w": 10,
         "x": 14,
-        "y": 65
+        "y": 56
        },
        "targets": [
         {
@@ -1668,7 +1520,7 @@ data:
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 73
+        "y": 64
        },
        "panels": []
       },
@@ -1684,7 +1536,7 @@ data:
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 74
+        "y": 65
        },
        "targets": [
         {
@@ -1738,7 +1590,7 @@ data:
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 74
+        "y": 65
        },
        "targets": [
         {
@@ -1801,7 +1653,7 @@ data:
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 74
+        "y": 65
        },
        "targets": [
         {
@@ -1855,7 +1707,7 @@ data:
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 82
+        "y": 73
        },
        "targets": [
         {
@@ -1936,13 +1788,13 @@ data:
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 82
+        "y": 73
        },
        "targets": [
         {
          "expr": "opnsense_unbound_dns_infra_rto_seconds{job=\"opnsense-exporter\"}",
          "refId": "A",
-         "legendFormat": "{{host}}",
+         "legendFormat": "{{ip}}",
          "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
