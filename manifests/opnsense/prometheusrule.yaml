@@ -93,8 +93,11 @@ spec:
             description: "Uncached lookups take more than 500ms for 10m at {{ $labels.probe_target }}. Usually a DoT upstream problem or a cache that is not being used."
 
         - alert: UnboundRestarted
-          expr: changes(opnsense_unbound_dns_uptime_seconds{job="opnsense-exporter"}[15m]) > 0
-          for: 0m
+          # uptime is a gauge that ticks every second, so changes() would fire permanently.
+          # A restart is "uptime is still under 10 minutes"; the rule clears itself once the
+          # resolver has been up longer than that.
+          expr: opnsense_unbound_dns_uptime_seconds{job="opnsense-exporter"} < 600
+          for: 2m
           labels:
             severity: warning
           annotations:
@@ -154,6 +157,15 @@ spec:
           annotations:
             summary: "Unbound has served no queries for 10m"
             description: "The resolver is up but no client is reaching it (or the exporter cannot read the counters). Cross-check DNSResolutionFailing - if the probe is also failing, clients are unable to resolve."
+
+        - alert: DNSQueryStatsDisabled
+          expr: opnsense_unbound_dns_qstats_enabled{job="opnsense-exporter"} == 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Unbound query statistics are off"
+            description: "Query-stats logging (Unbound > Advanced > Statistics) is disabled, so the 7-day DNSBL totals and the top blocked/passed domain panels go blank. Filtering still works; only the reporting does not."
 
         # ---- DNS enforcement feed (2026-12-05) ----------------------------------------------
         # Clients are forced onto Unbound: port 53 to a WAN address is NAT-redirected to the
