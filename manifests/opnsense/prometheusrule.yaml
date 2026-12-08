@@ -43,7 +43,7 @@ spec:
     - name: opnsense.system
       rules:
         - alert: OpnsenseRebootPending
-          expr: opnsense_firmware_needs_reboot{needs_reboot!="undefined"}
+          expr: opnsense_firmware_needs_reboot{needs_reboot!="undefined"} == 1
           for: 1h
           labels:
             severity: warning
