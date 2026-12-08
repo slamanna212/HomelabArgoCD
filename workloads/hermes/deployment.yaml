@@ -845,7 +845,7 @@ spec:
               memory: 256Mi
             limits:
               cpu: "2"
-              memory: 2Gi
+              memory: 6Gi
           volumeMounts:
             - name: dshm
               mountPath: /dev/shm
