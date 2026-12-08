@@ -42,14 +42,13 @@ spec:
 
     - name: opnsense.system
       rules:
-        - alert: OpnsenseRebootPending
-          expr: opnsense_firmware_needs_reboot{needs_reboot!="undefined"} == 1
-          for: 1h
-          labels:
-            severity: warning
-          annotations:
-            summary: "OPNsense reboot pending"
-            description: "OPNsense has a pending reboot after a firmware/package update."
+        # OpnsenseRebootPending removed 2026-12-08: opnsense_firmware_needs_reboot does not mean
+        # "a reboot is pending" - per the exporter's own metric contract it is 1 whenever an
+        # AVAILABLE base/kernel update would need a reboot, stays 1 for days before anything is
+        # installed, and is not cleared by rebooting. It was firing on a 0-valued series since the
+        # 2026-12-05 exporter swap dropped the needs_reboot label (no value test in the expr), so
+        # the alert pinged Discord every 4h with nothing pending. Reboot state is shown on the
+        # dashboard "Reboot Pending" panel; update availability is opnsense_firmware_upgrade_packages_count.
 
         - alert: OpnsenseExporterDown
           expr: absent(up{job="opnsense-exporter"})
