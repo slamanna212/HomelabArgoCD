@@ -139,6 +139,10 @@ spec:
             # server-side; keep it at the real allowance per subscription.
             - name: SXM_SESSIONS_PER_ACCOUNT
               value: "1"
+            # Seconds a request waits for a free account before 503ing. Short:
+            # Dispatcharr's per-account max_streams is the gate that matters.
+            - name: SXM_ACQUIRE_WAIT
+              value: "2"
             - name: SXM_PUBLIC_BASE
               value: "http://sxm-proxy.dispatcharr.svc.cluster.local:8080"
             # Segments kept in the served playlist. 0 serves the raw ~5 hour

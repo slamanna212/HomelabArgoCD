@@ -106,6 +106,25 @@ async def main():
         assert all(s.active == 0 for s in application["pool"].slots), "session leaked"
         open(os.path.join(HERE, ".check", "route.ts"), "wb").write(data)
 
+        # A stream pinned to account 2 must spill back to account 1 when account
+        # 2 is the broken one.
+        calls2: list[int] = []
+        p2 = sxm.make_app([FakeClient(1, "seg.aac", calls2), FakeClient(2, "missing.aac", calls2)])
+        p2.router.add_get("/a1/seg.aac", lambda r: web.FileResponse(AAC))
+        p2.router.add_get("/a2/missing.aac", lambda r: web.Response(status=404))
+        pin_server = TestServer(p2)
+        await pin_server.start_server()
+        try:
+            sxm.PORT = pin_server.port
+            status, data = await pull(pin_server.port, "/a2/stream/channel-linear/fake/live.ts")
+            assert status == 200, status
+            print("pinned a2, account 2 broken ->", status, len(data), "bytes, order", calls2)
+            assert calls2[:2] == [2, 1], calls2
+            assert len(data) > 10_000, len(data)
+        finally:
+            sxm.PORT = server.port
+            await pin_server.close()
+
         # Both accounts unable to serve: a clean 503, not a half-written body.
         dead = sxm.make_app([FakeClient(1, "missing.aac", []), FakeClient(2, "missing.aac", [])])
         dead.router.add_get("/a1/missing.aac", lambda r: web.Response(status=404))
