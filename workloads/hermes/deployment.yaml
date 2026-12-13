@@ -484,7 +484,7 @@ spec:
           # would silently change the running UI on any pod restart or node reboot,
           # the same trap as gluetun's `:latest` in CLAUDE.md. To bump, replace the
           # sha with the new commit's sha once its "Container" run has pushed it.
-          image: ghcr.io/slamanna212/astra:sha-a25964d41d027cffe03f4e035cfda334f38108f4
+          image: ghcr.io/slamanna212/astra:sha-3462473c55af64e012169eeab2f853964f60d0d4
           imagePullPolicy: IfNotPresent
           # The image already runs as uid 1000 and never needs root (unlike the two
           # upstream images, which do UID alignment then drop), so it can be locked
@@ -495,8 +495,6 @@ spec:
             runAsGroup: 1000
             allowPrivilegeEscalation: false
           env:
-            - name: ASTRA_METRICS_PORT
-              value: "9129"
             # Astra derives every path from HERMES_HOME and refuses to start without
             # it — deliberately empty in the image so no deployment inherits the
             # base image's default.
@@ -559,9 +557,6 @@ spec:
           ports:
             - name: astra
               containerPort: 9090
-              protocol: TCP
-            - name: astra-metrics
-              containerPort: 9129
               protocol: TCP
           volumeMounts:
             - name: data
