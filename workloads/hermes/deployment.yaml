@@ -600,7 +600,7 @@ spec:
             limits:
               cpu: "1"
               # Headroom for the in-process agent runtime (chat), not a dep install.
-              memory: 2Gi
+              memory: 8Gi
         # Native AI allowance collector. Claude uses its own persisted OAuth
         # refresh-token lifecycle; Codex is read-only against the gateway auth store.
         - name: ai-usage-collector
