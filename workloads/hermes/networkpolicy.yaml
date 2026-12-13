@@ -1,0 +1,35 @@
+# Hermes pod ingress: only the Astra metrics port is narrowed.
+#
+# The pod already exposes its UIs and the gateway on ClusterIP/LoadBalancer without
+# a network-level control (app passwords are the gate). This policy keeps that exactly
+# as it is — a rule with no `from` matches every source — while restricting the
+# unauthenticated Prometheus listener on 9129 to the monitoring namespace.
+#
+# Kubelet probes are not matched by pod selectors; Cilium allows host->pod probe traffic.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hermes-astra-metrics
+  namespace: hermes
+spec:
+  podSelector:
+    matchLabels:
+      app: hermes
+  policyTypes: [Ingress]
+  ingress:
+    # Existing surfaces, unchanged: WebUI 8787, gateway 8642, Astra 9090 and its
+    # terminal 9119, the node/exporter 9100 and browser devtools 9222.
+    - ports:
+        - {protocol: TCP, port: 8787}
+        - {protocol: TCP, port: 8642}
+        - {protocol: TCP, port: 9090}
+        - {protocol: TCP, port: 9119}
+        - {protocol: TCP, port: 9100}
+        - {protocol: TCP, port: 9222}
+    # Prometheus only.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 9129}
