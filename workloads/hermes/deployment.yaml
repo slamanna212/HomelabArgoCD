@@ -370,7 +370,7 @@ spec:
           # would silently change the running UI on any pod restart or node reboot,
           # the same trap as gluetun's `:latest` in CLAUDE.md. To bump, replace the
           # sha with the new commit's sha once its "Container" run has pushed it.
-          image: ghcr.io/slamanna212/astra:sha-fff8aba27efbeae00ead13160a19dfdb1eff0161
+          image: ghcr.io/slamanna212/astra:sha-f62df4bb79ee8c2cd05cfa55986e3afacfb5490c
           imagePullPolicy: IfNotPresent
           # The image already runs as uid 1000 and never needs root (unlike the two
           # upstream images, which do UID alignment then drop), so it can be locked
