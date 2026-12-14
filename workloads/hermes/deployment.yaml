@@ -56,19 +56,19 @@ spec:
           command: ["/bin/sh", "-ec"]
           args:
             - |
-              # The WebUI installs the agent's Python deps from a copy of the agent
-              # source at startup. Upstream's compose shares /opt/hermes as a named
-              # Docker volume, which famously goes stale after an agent image bump
-              # (the volume is only initialised on first `up`). Copying into an
+              # The gateway and Astra run the agent from this patched copy, not the
+              # image's own /opt/hermes. Upstream's compose shares /opt/hermes as a
+              # named Docker volume, which famously goes stale after an agent image
+              # bump (the volume is only initialised on first `up`). Copying into an
               # emptyDir instead means it is repopulated from the image on every pod
               # start, so that whole class of upgrade bug does not exist here.
               cp -a /opt/hermes/. /agent-src/
               # cp -a preserves ownership and modes, and this runs as root. The agent
-              # image ships owner-only-readable files under .playwright/, so the copy
-              # came out unreadable to the WebUI, which runs as uid 1000 and rsyncs
-              # this whole tree into a writable build dir before installing its deps.
-              # That rsync died on "Permission denied" and took the container with it.
-              # Hand the copy to 1000 and guarantee it can traverse and read it.
+              # image ships owner-only-readable files under .playwright/, so the
+              # root-owned copy came out unreadable to the uid-1000 containers that
+              # read it (the retired hermes-webui rsynced this tree into a build dir and
+              # died on "Permission denied"). Hand the copy to 1000 and guarantee it can
+              # traverse and read it.
               chown -R 1000:1000 /agent-src
               chmod -R u+rX /agent-src
 
@@ -76,7 +76,7 @@ spec:
               chown 1000:1000 /data/home /data/workspace /data/ai-usage /data/browser-profile
 
               # Seed config.yaml exactly once. Hermes rewrites this file at runtime
-              # (model switching from the WebUI, onboarding), so re-copying it on
+              # (model switching from Astra, onboarding), so re-copying it on
               # every restart would silently revert those changes.
               if [ ! -f /data/home/config.yaml ]; then
                 cp /bootstrap/config.yaml /data/home/config.yaml
@@ -223,8 +223,9 @@ spec:
               memory: 1Gi
       containers:
         # The gateway process: Discord, cron/scheduled jobs, and the agent API on
-        # 8642. This is what keeps working while you are away — the WebUI alone
-        # cannot tick scheduled jobs.
+        # 8642. This is what keeps working while you are away — a UI alone cannot
+        # tick scheduled jobs. It also serves the official dashboard on 9119, the
+        # backup browser surface now that hermes-webui is gone.
         - name: hermes-agent
           image: nousresearch/hermes-agent:v2026.9.24-desktop@sha256:45379eb3eb2d11c38df9b0e529dc734775b42c40b57cfb1cae0448f0cb7bf647
           # Wrap the stock entrypoint: apply the memory patch to the live
@@ -263,9 +264,9 @@ spec:
                 secretKeyRef:
                   name: hermes-secrets
                   key: openrouter-api-key
-            # Talks to api.deepseek.com directly, bypassing OpenRouter. Both containers
-            # get it: the gateway uses it for Discord and cron, and the WebUI needs it
-            # too because it runs the agent in-process for chat.
+            # Talks to api.deepseek.com directly, bypassing OpenRouter. Both
+            # agent-running containers get it: the gateway for Discord and cron, and
+            # Astra, which runs the agent in-process for chat.
             - name: DEEPSEEK_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -277,15 +278,15 @@ spec:
                   name: hermes-secrets
                   key: discord-bot-token
             # Starts the gateway's HTTP API on 127.0.0.1:8642 (its defaults), which is
-            # what the WebUI's Tasks/cron health probe checks. Counter-intuitively there
+            # what Astra's Tasks/cron health probe checks. Counter-intuitively there
             # is no API_SERVER_ENABLED to set: gateway/config.py enrolls the platform
             # only when API_SERVER_KEY is present and at least 16 characters, because
             # "API_SERVER_ENABLED alone would load an unauthenticated platform whose
             # adapter refuses to start at connect()". Without this nothing binds 8642 and
-            # the WebUI shows "Hermes agent is not responding" / "gateway endpoint not
+            # Astra shows "Hermes agent is not responding" / "gateway endpoint not
             # reachable" while chat still works, since chat runs the agent in-process.
-            # 127.0.0.1 keeps it inside the pod's network namespace — the WebUI reaches
-            # it over loopback. API_SERVER_HOST widens that bind to the pod
+            # 127.0.0.1 keeps it inside the pod's network namespace — Astra reaches it
+            # over loopback. API_SERVER_HOST widens that bind to the pod
             # interface so LAN clients (Continue, Open WebUI) can reach it —
             # API_SERVER_KEY is then the only thing in front of an agent with
             # a shell in this cluster.
@@ -297,7 +298,7 @@ spec:
                   name: hermes-secrets
                   key: api-server-key
             # Hermes Mobile Companion / Conduit talk to the official dashboard on
-            # 9119 - same MetalLB IP as the WebUI, one port over. The official image
+            # 9119 - same MetalLB IP as Astra, one port over. The official image
             # ships an s6 dashboard slot that activates on HERMES_DASHBOARD and fails
             # closed without an auth provider (--insecure is a no-op since the June
             # 2026 hardening).
@@ -357,126 +358,11 @@ spec:
             limits:
               cpu: "2"
               memory: 4Gi
-        # The web UI that the Hermex iPhone app talks to. Shares HERMES_HOME with the
-        # gateway above, which is how the two see the same sessions and memory.
-        - name: hermes-webui
-          # DELIBERATELY on the experimental channel. Do not "fix" this back to a
-          # stable tag — every stable release, including the newest (v0.52.106),
-          # installs the agent with `uv pip install "$_stage_src[all]"`, i.e. NOT
-          # editable. That drives PEP 517 build_wheel -> bdist_wheel, and the agent's
-          # setup.py raises on purpose:
-          #   RuntimeError: Building wheels or sdists for hermes-agent is not supported
-          # (the wheel would ship without its bundled locales/skills/web_dist assets).
-          # The container then exits 1 in a crash loop. `uv pip install -e` first
-          # appears in exp-v0.52.159, so no stable release currently works in a
-          # two-container setup. Revisit once a stable release carries the fix.
-          image: ghcr.io/nesquena/hermes-webui:0.52.379
-          # Run the upstream UID/setup sequence through a Git-managed wrapper.
-          # The wrapper inserts the WebUI source patch after /apptoo is copied
-          # into /app and before server.py starts.
-          command: ["/bin/bash", "-ec"]
-          args:
-            - exec /memory-patches/webui-entrypoint.sh
-          env:
-            - name: HERMES_WEBUI_HOST
-              value: "0.0.0.0"
-            - name: HERMES_WEBUI_PORT
-              value: "8787"
-            - name: HERMES_WEBUI_STATE_DIR
-              value: /home/hermeswebui/.hermes/webui
-            # api/config.py honors this explicit source selection. It points at
-            # the writable staged copy created by hermeswebui_init.bash.
-            - name: HERMES_WEBUI_AGENT_DIR
-              value: /app/hermes-agent-src
-            # Same pod, so the gateway is on loopback rather than a service name.
-            # Drives the Tasks/System "gateway" status and scheduled-job ticking.
-            - name: HERMES_API_URL
-              value: http://127.0.0.1:8642
-            # api/agent_health.py honours HERMES_API_URL, but api/updates.py (agent
-            # version display) reads only these two and otherwise defaults to
-            # http://hermes-agent:8642 — a compose service name that does not resolve
-            # in a single pod. Set them so every gateway probe points at loopback.
-            - name: GATEWAY_HEALTH_URL
-              value: http://127.0.0.1:8642
-            - name: HERMES_GATEWAY_HEALTH_URL
-              value: http://127.0.0.1:8642
-            - name: WANTED_UID
-              value: "1000"
-            - name: WANTED_GID
-              value: "1000"
-            # Everything on the LAN can reach this service's IP directly, so this
-            # password is the only thing in front of the agent. It is also the
-            # password Hermex asks for.
-            - name: HERMES_WEBUI_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: hermes-secrets
-                  key: webui-password
-            - name: OPENROUTER_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: hermes-secrets
-                  key: openrouter-api-key
-            - name: DEEPSEEK_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: hermes-secrets
-                  key: deepseek-api-key
-            # The WebUI runs the agent in-process, so its browser tools need the
-            # same CDP endpoint as the gateway container.
-            - name: BU_CDP_URL
-              value: http://127.0.0.1:9222
-          ports:
-            - name: http
-              containerPort: 8787
-              protocol: TCP
-          volumeMounts:
-            - name: data
-              mountPath: /home/hermeswebui/.hermes
-              subPath: home
-            # Read-only on purpose: the WebUI only reads this to `uv pip install` the
-            # agent's dependencies, so a compromised WebUI cannot rewrite agent code.
-            - name: agent-src
-              mountPath: /home/hermeswebui/.hermes/hermes-agent
-              readOnly: true
-            - name: data
-              mountPath: /workspace
-              subPath: workspace
-            - name: todoist-mcp
-              mountPath: /opt/hermes-todoist
-              readOnly: true
-            - name: memory-patches
-              mountPath: /memory-patches
-              readOnly: true
-          readinessProbe:
-            httpGet:
-              path: /health
-              port: http
-            initialDelaySeconds: 30
-            periodSeconds: 10
-            failureThreshold: 30
-          livenessProbe:
-            httpGet:
-              path: /health
-              port: http
-            # Generous: first boot installs the agent's Python deps from the shared
-            # source copy before /health answers.
-            initialDelaySeconds: 300
-            periodSeconds: 30
-            failureThreshold: 6
-          resources:
-            requests:
-              cpu: 250m
-              memory: 1Gi
-            limits:
-              cpu: "1"
-              # Headroom for the dependency install at boot, which resolves and builds
-              # the agent's full tree. Upstream's compose sets no memory limit at all.
-              memory: 4Gi
-        # Astra — Sam's own Hermes web UI (github.com/slamanna212/Astra), running as a
-        # SECOND UI option alongside nesquena's hermes-webui above, not a replacement.
-        # Same PVC and same loopback path to the gateway as the container above, so
-        # both UIs see the same sessions, memory and skills.
+        # Astra — Sam's own Hermes web UI (github.com/slamanna212/Astra), the browser
+        # UI. nesquena's hermes-webui (port 8787, and the backend the Hermex iPhone
+        # app drove) was removed 2026-12-14; the official dashboard on 9119 is the
+        # backup surface. Astra mounts the same PVC as the gateway, so both see the
+        # same sessions, memory and skills.
         - name: astra
           # Immutable per-commit tag: Astra's Container workflow publishes only
           # `latest` + `sha-<full sha>`, so this is the reproducible pin. Do NOT move
@@ -509,7 +395,7 @@ spec:
             # session secret (astra/config.py). Both are Key Vault keys, and the
             # deployment must NOT be merged before they exist: a container that
             # cannot start never becomes Ready, which drops this whole pod out of
-            # the hermes Service — taking 8787/9119/8642 down with it.
+            # the hermes Service — taking 9090/9119/8642 down with it.
             # Note it is the scrypt HASH here, never the password: Astra's own
             # design keeps the plaintext out of the container entirely.
             - name: ASTRA_PASSWORD_HASH
@@ -530,7 +416,7 @@ spec:
             - name: ASTRA_COOKIE_SECURE
               value: "false"
             # Chat runs the agent in-process here, so this container needs the same
-            # model credentials the hermes-webui container gets.
+            # model credentials the gateway container gets.
             - name: OPENROUTER_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -541,7 +427,7 @@ spec:
                 secretKeyRef:
                   name: hermes-secrets
                   key: deepseek-api-key
-            # Parity with the gateway and the legacy WebUI (2026-09-24). Astra runs
+            # Parity with the gateway and the retired hermes-webui (2026-09-24). Astra runs
             # the agent IN-PROCESS, so without the patched source it reads the same
             # config with different code: the memory-sidecar fix and the cron hook
             # are applied to /agent-src by the prepare init container and are absent
@@ -577,8 +463,8 @@ spec:
               mountPath: /home/astra/hermes-agent
               readOnly: true
           # /api/health is Astra's unauthenticated liveness; it pings state.db.
-          # Deliberately no long initial delay: unlike the WebUI there is no
-          # dependency install at boot, so the process is serving in seconds.
+          # Deliberately no long initial delay: there is no dependency install at
+          # boot, so the process is serving in seconds.
           readinessProbe:
             httpGet:
               path: /api/health
@@ -786,8 +672,8 @@ spec:
               # and a new pod has a new hostname, so Chrome reads a lock from the
               # previous pod as "in use on another computer" and refuses to start —
               # both the branded build and the chromium fallback. That crash-looped
-              # this container and, by keeping the pod NotReady, took the WebUI and
-              # Astra out of the Service too (2026-11-23). Clearing them is safe: the
+              # this container and, by keeping the pod NotReady, took Astra and the
+              # dashboard out of the Service too (2026-11-23). Clearing them is safe: the
               # Deployment is 1 replica with Recreate, and this container is the only
               # thing that ever opens this profile.
               rm -f /profile/browser/SingletonLock /profile/browser/SingletonSocket \
