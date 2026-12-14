@@ -7,8 +7,8 @@ metadata:
     hermes.nousresearch.com/description: >-
       Durable source and configuration fix for OpenViking recall sidecars. The
       agent patch keeps recalled context in the live request but strips it from
-      replayable SQLite/WebUI sidecars. The WebUI entrypoint patch is applied
-      after /apptoo is copied into /app and before server.py starts.
+      replayable SQLite sidecars. The hermes-webui entrypoint patch that used to
+      live here was removed with that container (2026-12-14).
       browser-spec.json separately permits requested browser logins with
       explicitly authorized credentials; browser patch drift is non-fatal.
 data:
@@ -254,50 +254,6 @@ data:
     
     if __name__ == "__main__":
         raise SystemExit(main())
-  patch_webui_entrypoint.py: |
-    #!/usr/bin/env python3
-    """Insert the durable WebUI source patch into the upstream init script."""
-    from __future__ import annotations
-    
-    import sys
-    from pathlib import Path
-    
-    MARKER = 'echo ""; echo "== Running hermes-webui"\n'
-    INJECTION = '''echo ""; echo "== Applying durable Hermes memory sidecar fix"
-    python3 /memory-patches/apply_patch.py /app /memory-patches/webui-spec.json || error_exit "Hermes memory sidecar patch failed"
-    
-    '''
-    
-    
-    def main() -> int:
-        if len(sys.argv) != 2:
-            print("usage: patch_webui_entrypoint.py INIT_SCRIPT", file=sys.stderr)
-            return 1
-        path = Path(sys.argv[1])
-        text = path.read_text(encoding="utf-8")
-        if INJECTION in text:
-            print("[memory-patch] WebUI init wrapper already contains the patch hook", flush=True)
-            return 0
-        if text.count(MARKER) != 1:
-            print("[memory-patch] WebUI init marker missing or not unique", file=sys.stderr, flush=True)
-            return 2
-        path.write_text(text.replace(MARKER, INJECTION + MARKER, 1), encoding="utf-8")
-        print("[memory-patch] inserted WebUI patch hook", flush=True)
-        return 0
-    
-    
-    if __name__ == "__main__":
-        raise SystemExit(main())
-  webui-entrypoint.sh: |
-    #!/bin/bash
-    set -eu
-    umask 077
-    
-    staged=/app/.hermeswebui_init_memory_sidecar.bash
-    cp /hermeswebui_init.bash "$staged"
-    chmod 0755 "$staged"
-    python3 /memory-patches/patch_webui_entrypoint.py "$staged"
-    exec "$staged"
   agent-spec.json: |
     {
       "hunks": [
@@ -365,26 +321,6 @@ data:
           "path": "hermes_state_messages.py",
           "old": "                msg.update((col, row[col]) for col in (\"finish_reason\", \"reasoning\") if row[col])\n                if row[\"reasoning_content\"] is not None:\n                    msg[\"reasoning_content\"] = row[\"reasoning_content\"]\n                msg.update(\n                    (col, _json_or(row[col], None, f\"Failed to deserialize {col}, falling back to None\"))\n                    for col in (\"reasoning_details\", \"codex_reasoning_items\", \"codex_message_items\") if row[col])\n",
           "new": "                if row[\"finish_reason\"]:\n                    msg[\"finish_reason\"] = row[\"finish_reason\"]\n                if row[\"reasoning\"]:\n                    msg[\"reasoning\"] = sanitize_replay_value(row[\"reasoning\"])\n                if row[\"reasoning_content\"] is not None:\n                    msg[\"reasoning_content\"] = sanitize_replay_value(row[\"reasoning_content\"])\n                msg.update(\n                    (col, sanitize_replay_value(\n                        _json_or(row[col], None, f\"Failed to deserialize {col}, falling back to None\")))\n                    for col in (\"reasoning_details\", \"codex_reasoning_items\", \"codex_message_items\") if row[col])\n"
-        }
-      ]
-    }
-  webui-spec.json: |
-    {
-      "hunks": [
-        {
-          "path": "api/models.py",
-          "old": "logger = logging.getLogger(__name__)\n# Size of the interactive sidebar recency window.",
-          "new": "logger = logging.getLogger(__name__)\n\n\ndef replay_safe_messages(messages):\n    \"\"\"Copy messages for WebUI persistence without recalled memory context.\"\"\"\n    from agent.memory_manager import persistable_api_content, sanitize_replay_value\n\n    safe = []\n    for message in messages or []:\n        if not isinstance(message, dict):\n            safe.append(copy.deepcopy(message))\n            continue\n        projected = sanitize_replay_value(copy.deepcopy(message))\n        if \"api_content\" in projected:\n            projected[\"api_content\"] = persistable_api_content(\n                projected.get(\"api_content\"), projected.get(\"content\")\n            )\n        safe.append(projected)\n    return safe\n\n\n# Size of the interactive sidebar recency window."
-        },
-        {
-          "path": "api/models.py",
-          "old": "        meta = {k: getattr(self, k, None) for k in METADATA_FIELDS}\n        # #5854: message_count",
-          "new": "        from agent.memory_manager import sanitize_replay_value\n\n        meta = {\n            k: sanitize_replay_value(getattr(self, k, None))\n            for k in METADATA_FIELDS\n        }\n        # #5854: message_count"
-        },
-        {
-          "path": "api/models.py",
-          "old": "        meta['messages'] = self.messages\n        meta['tool_calls'] = self.tool_calls\n        meta['anchor_activity_scenes'] = self.anchor_activity_scenes if isinstance(self.anchor_activity_scenes, dict) else {}\n        # Fields not in METADATA_FIELDS (e.g. last_usage) go at the end. Exclude\n        # the keys we placed explicitly above so they aren't emitted twice.\n        _placed = {'message_count', '_mc_v', 'anchor_scene_index', 'messages', 'tool_calls', 'anchor_activity_scenes'}\n        extra = {k: v for k, v in self.__dict__.items()\n                 if k not in METADATA_FIELDS and k not in _placed\n                 and not k.startswith('_')}\n",
-          "new": "        meta['messages'] = replay_safe_messages(self.messages)\n        meta['context_messages'] = replay_safe_messages(self.context_messages)\n        meta['tool_calls'] = sanitize_replay_value(copy.deepcopy(self.tool_calls))\n        meta['anchor_activity_scenes'] = sanitize_replay_value(\n            copy.deepcopy(self.anchor_activity_scenes)\n            if isinstance(self.anchor_activity_scenes, dict)\n            else {}\n        )\n        # Fields not in METADATA_FIELDS (e.g. last_usage) go at the end. Exclude\n        # the keys we placed explicitly above so they aren't emitted twice.\n        _placed = {\n            'message_count', '_mc_v', 'anchor_scene_index', 'messages', 'context_messages',\n            'tool_calls', 'anchor_activity_scenes',\n        }\n        extra = {\n            k: sanitize_replay_value(v)\n            for k, v in self.__dict__.items()\n            if k not in METADATA_FIELDS and k not in _placed\n            and not k.startswith('_')\n        }\n"
         }
       ]
     }

@@ -67,7 +67,7 @@ trust the kubeadm-config podSubnet value for anything Cilium-related.
 
 - **traefik** — Ingress controller (Helm chart) in `traefik` namespace
 - **kube-prometheus-stack** — Monitoring (Prometheus, Grafana, Alertmanager, node-exporter, kube-state-metrics) in `monitoring` namespace
-- **hermes** — Hermes Agent (Nous Research) + Hermes WebUI in `hermes` namespace
+- **hermes** — Hermes Agent (Nous Research) + Astra web UI in `hermes` namespace
 - **manifests** — Raw K8s manifests (IngressRoutes for all UIs)
 
 ## Dispatcharr VPN Egress
@@ -216,27 +216,31 @@ silently dropped. If a future port gets added to this pod, add it there too.
 
 ## Hermes Agent
 
-Nous Research's self-hosted agent (`workloads/hermes/`), reached on **10.1.20.205:8787** — its own
+Nous Research's self-hosted agent (`workloads/hermes/`), reached on **10.1.20.205:9090** — its own
 MetalLB IP, deliberately *not* behind Traefik. LAN/VPN access only; no tunnel, no public exposure.
 
-**One pod, three containers, one PVC.** The first two mirror upstream's
-`docker-compose.two-container.yml`; the third is ours:
+**One pod, one UI, one PVC.**
 
 - `hermes-agent` (`gateway run`) — Discord bot, scheduled/cron jobs, agent API on `8642`. This is
-  the half that keeps working while you're away; the WebUI alone cannot tick scheduled jobs.
-- `hermes-webui` (port `8787`) — the browser UI, and the backend the **Hermex** iPhone app talks
-  to. Hermex does *not* speak to the agent directly; it drives hermes-webui, a separate
-  third-party project (`nesquena/hermes-webui`), which is why that container exists at all.
-- `astra` (port `9090`) — Sam's own Hermes web UI (`slamanna212/Astra`), a **second** UI
-  option alongside `hermes-webui`, not a replacement. It mounts the same `HERMES_HOME` and
-  runs the agent in-process, exactly like `hermes-webui`, so it has no storage of its own —
-  it is only in this pod because Longhorn is ReadWriteOnce and the home must be shared.
+  the half that keeps working while you're away; a UI alone cannot tick scheduled jobs. It also
+  serves the **official Hermes dashboard** on `9119` (basic auth from Key Vault), which is now the
+  backup browser surface.
+- `astra` (port `9090`) — Sam's own Hermes web UI (`slamanna212/Astra`), the **primary** browser
+  UI. It mounts the same `HERMES_HOME` and runs the agent in-process, so it has no storage of its
+  own — it is only in this pod because Longhorn is ReadWriteOnce and the home must be shared.
   Pinned to a `sha-<commit>` tag on purpose (Astra publishes no version tags), so a bump is
   a one-line manifest change after the new `Container` run succeeds.
 
-They share `HERMES_HOME` (PVC subPath `home`) — that shared directory is the only reason the two
-see the same sessions, memory and skills. They are in one pod rather than two Deployments because
-Longhorn is ReadWriteOnce: two pods cannot mount that PVC unless they land on the same node.
+**`hermes-webui` was removed 2026-12-14.** `nesquena/hermes-webui` (port `8787`) was the browser
+UI and the backend the **Hermex** iPhone app drove; Astra replaced it and the official dashboard on
+`9119` is the backup. Consequence: **Hermex has no backend in this cluster any more** — it only ever
+spoke to hermes-webui. Its Service port, NetworkPolicy port, `webui-password` secret ref and
+Renovate tracking went with it.
+
+The gateway and Astra share `HERMES_HOME` (PVC subPath `home`) — that shared directory is the only
+reason they see the same sessions, memory and skills. They are in one pod rather than two
+Deployments because Longhorn is ReadWriteOnce: two pods cannot mount that PVC unless they land on
+the same node.
 
 **Never scale past 1 replica.** Hermes is a strict single-writer over `HERMES_HOME`; a second
 writer corrupts lock files and `gateway_state.json`. Strategy is `Recreate` so a rolling update
@@ -244,43 +248,41 @@ can't briefly run two pods.
 
 **`config.yaml` is seeded once, not managed.** The `prepare` initContainer copies it from the
 `hermes-config` ConfigMap only if it does not already exist on the PVC. Hermes rewrites its own
-config at runtime (model switching from the WebUI, onboarding), so re-copying on every restart
+config at runtime (model switching from Astra, onboarding), so re-copying on every restart
 would silently revert whatever you changed in the app. **Editing the ConfigMap does not affect a
-running install** — change the model in the WebUI, or delete `home/config.yaml` off the PVC and
+running install** — change the model in Astra, or delete `home/config.yaml` off the PVC and
 restart to force a reseed.
 
-**Both images must start as root.** Their entrypoints do UID/GID alignment and mount prep, then
-re-exec as uid 1000. So no `runAsNonRoot`/`readOnlyRootFilesystem` here — the WebUI additionally
-`uv pip install`s the agent's dependencies into its own filesystem at boot. The `prepare`
+**The upstream images must start as root.** Their entrypoints do UID/GID alignment and mount prep,
+then re-exec as uid 1000, so neither gets `runAsNonRoot`/`readOnlyRootFilesystem` (Astra runs as uid
+1000 and is locked down properly). The `prepare`
 initContainer chowns `home/` and `workspace/` to 1000 because `fsGroup` alone leaves root-created
 directories at mode 755 (group r-x), which leaves the agent unable to write its own home.
 
-**The agent source is an emptyDir, not a shared volume.** The WebUI installs the agent's Python
-deps from a copy of `/opt/hermes`. Upstream shares it as a named Docker volume that only
-initialises on first `up`, so it goes stale after an agent image bump and needs manual deletion.
-Copying it into an emptyDir on every pod start means that upgrade footgun doesn't exist here.
+**The agent source is an emptyDir, not a shared volume.** The gateway and Astra run the agent from
+a patched copy of `/opt/hermes` (the memory and browser patches are applied to it by the `prepare`
+initContainer). Upstream shares it as a named Docker volume that only initialises on first `up`, so
+it goes stale after an agent image bump and needs manual deletion. Copying it into an emptyDir on
+every pod start means that upgrade footgun doesn't exist here.
 
-**hermes-webui is pinned to an experimental tag on purpose.** Every stable release, up to
-and including the newest (`v0.52.106`), installs the agent with
-`uv pip install "$_stage_src[all]"` — not editable. That takes the PEP 517 `build_wheel`
-path to `bdist_wheel`, and the agent's `setup.py` raises deliberately: *"Building wheels or
-sdists for hermes-agent is not supported"* (a wheel would ship without its bundled locales,
-skills, optional-mcps, `web_dist`, `tui_dist` and plugin manifests). The container then exits
-1 with no useful message and crash-loops. `uv pip install -e` first appears in
-`exp-v0.52.159`, so **no stable release currently works in a two-container setup**. Don't
-"correct" the tag back to stable; re-check with
-`curl -sS https://raw.githubusercontent.com/nesquena/hermes-webui/<tag>/docker_init.bash | grep 'uv pip install.*_stage_src'`
-before moving it.
+**If anyone ever re-adds `hermes-webui`, it has to be an experimental tag.** Every stable release up
+to `v0.52.106` installed the agent with `uv pip install "$_stage_src[all]"` — not editable — which
+takes the PEP 517 `build_wheel` path to `bdist_wheel`, and the agent's `setup.py` raises
+deliberately: *"Building wheels or sdists for hermes-agent is not supported"*. The container then
+exited 1 with no useful message and crash-looped. `uv pip install -e` first appeared in
+`exp-v0.52.159`. Recorded here because it is the reason the pin was experimental for its whole life,
+not as an endorsement of bringing it back.
 
 **Image tags:** the community Helm chart for this app defaults to `nousresearch/hermes-agent:0.8.0`,
 which **does not exist** on Docker Hub — real tags are calendar-versioned (`v2026.8.3`). We don't
-use that chart, but don't trust `0.8.x` version numbers from its docs either. `hermes-webui` ships
-hundreds of patch releases, so Renovate batches both images weekly as the `hermes agent` group.
+use that chart, but don't trust `0.8.x` version numbers from its docs either. Renovate tracks the
+agent image weekly in the `hermes agent` group; Astra's `sha-<commit>` tags are invisible to it and
+are bumped by hand.
 
-**Access control is one password per UI.** Anything on the LAN can hit 10.1.20.205:8787 or
-`:9090` directly, so `HERMES_WEBUI_PASSWORD` and Astra's own login (an scrypt hash in Key
-Vault, `astra-password-hash`) are the only things in front of an agent that has a shell, a
-browser, and your OpenRouter key. Astra's interactive terminal stays at its secure default
+**Access control is one login per UI.** Anything on the LAN can hit 10.1.20.205:9090 or `:9119`
+directly, so Astra's own login (an scrypt hash in Key Vault, `astra-password-hash`) and the
+dashboard's basic auth are the only things in front of an agent that has a shell, a browser, and
+your OpenRouter key. Astra's interactive terminal stays at its secure default
 (`ASTRA_TERMINAL_ENABLED` unset = off). Discord access is separately gated by
 `DISCORD_ALLOWED_USERS` with
 `GATEWAY_ALLOW_ALL_USERS=false`; an empty allowlist locks everyone out rather than letting
@@ -288,8 +290,10 @@ everyone in. `browser.allow_private_urls` is `false` to keep the agent's browser
 admin UIs — this pod sits on the cluster network with reach into the rest of the LAN.
 
 Secrets (`hermes-secrets`) come from Azure Key Vault: `hermes-openrouter-api-key`,
-`hermes-discord-bot-token`, `hermes-webui-password`, `hermes-astra-password-hash`,
-`hermes-astra-session-secret`.
+`hermes-discord-bot-token`, `hermes-api-server-key`, `hermes-dashboard-auth-username`,
+`hermes-dashboard-auth-password`, `hermes-dashboard-auth-secret`, `hermes-astra-password-hash`,
+`hermes-astra-session-secret`. `hermes-webui-password` still exists in the vault but is no longer
+referenced by the ExternalSecret.
 
 ## Traefik Entrypoints & UI Access
 

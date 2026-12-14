@@ -11,10 +11,6 @@ spec:
   selector:
     app: hermes
   ports:
-    - name: http
-      port: 8787
-      targetPort: http
-      protocol: TCP
     - name: dashboard
       port: 9119
       targetPort: dashboard
@@ -26,7 +22,7 @@ spec:
       port: 8642
       targetPort: 8642
       protocol: TCP
-    # Astra (slamanna212/Astra) — the second web UI, in the same pod as the port
+    # Astra (slamanna212/Astra) — the browser UI, in the same pod as the ports
     # above and therefore on the same MetalLB IP.
     - name: astra
       port: 9090

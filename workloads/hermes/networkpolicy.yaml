@@ -17,10 +17,9 @@ spec:
       app: hermes
   policyTypes: [Ingress]
   ingress:
-    # Existing surfaces, unchanged: WebUI 8787, gateway 8642, Astra 9090 and its
-    # terminal 9119, the node/exporter 9100 and browser devtools 9222.
+    # Existing surfaces, unchanged: gateway 8642, Astra 9090, the dashboard 9119,
+    # the node/exporter 9100 and browser devtools 9222.
     - ports:
-        - {protocol: TCP, port: 8787}
         - {protocol: TCP, port: 8642}
         - {protocol: TCP, port: 9090}
         - {protocol: TCP, port: 9119}
