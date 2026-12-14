@@ -62,7 +62,7 @@ spec:
         #     `searxApiEnabled` accepts a JSON boolean true.
         #   * Dockerfile — the release image has git, python3 and curl-impersonate.
         - name: seed-engines
-          image: ghcr.io/degoog-org/degoog:0.26.0@sha256:69e28fe2dc8008981b0ea8b9270f6b5b482d107b8a3dfa71d8acdac37f4b77c0
+          image: ghcr.io/degoog-org/degoog:1.3.0@sha256:1193ce6158f8ae6f83051af7cdd016dd2d2c4e26f82d8444b25e1ce7f4eb45a0
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -146,7 +146,7 @@ spec:
         - name: degoog
           # Tag + multi-arch index digest: the tag keeps Renovate able to bump it, the
           # digest guarantees the bytes cannot change underneath a re-pushed tag.
-          image: ghcr.io/degoog-org/degoog:0.26.0@sha256:69e28fe2dc8008981b0ea8b9270f6b5b482d107b8a3dfa71d8acdac37f4b77c0
+          image: ghcr.io/degoog-org/degoog:1.3.0@sha256:1193ce6158f8ae6f83051af7cdd016dd2d2c4e26f82d8444b25e1ce7f4eb45a0
           ports:
             - name: http
               containerPort: 4444
