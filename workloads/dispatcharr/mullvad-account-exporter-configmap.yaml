@@ -1,0 +1,195 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mullvad-account-exporter
+  namespace: dispatcharr
+data:
+  exporter.py: |
+    #!/usr/bin/env python3
+    """Prometheus exporter for Mullvad account expiry.
+
+    Polls Mullvad's public account API and exposes the remaining account time as
+    Prometheus metrics, so Grafana can warn before the account runs out. When the
+    Mullvad account has no time left, gluetun's WireGuard tunnel stops passing
+    handshakes, its healthcheck fails, and the tunnel cycles — taking Dispatcharr's
+    and sxm-proxy's provider streams down with it.
+
+    Environment:
+      MULLVAD_ACCOUNT_FILE  file holding the 16-digit Mullvad account number
+                            (default /etc/mullvad/account-number; the Kubernetes
+                            secret volume is re-read every poll so a rotated or
+                            newly created secret is picked up without a pod restart).
+      MULLVAD_API_BASE      API base override (default https://api.mullvad.net/public/accounts/v1).
+      POLL_INTERVAL         seconds between checks (default 1800, minimum 60).
+      PORT                  listen port (default 9100).
+
+    A failed check never overwrites the last good observation: it flips
+    mullvad_account_check_success to 0 and lets
+    mullvad_account_last_success_timestamp_seconds age, so the alerts and panels can
+    treat stale data as unknown instead of inventing an expiry.
+    """
+    import json
+    import os
+    import threading
+    import time
+    import urllib.error
+    import urllib.request
+    from datetime import datetime, timezone
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    API_BASE = os.environ.get(
+        "MULLVAD_API_BASE", "https://api.mullvad.net/public/accounts/v1"
+    ).rstrip("/")
+    ACCOUNT_FILE = os.environ.get("MULLVAD_ACCOUNT_FILE", "/etc/mullvad/account-number")
+    POLL_INTERVAL = max(60, int(os.environ.get("POLL_INTERVAL", "1800")))
+    PORT = int(os.environ.get("PORT", "9100"))
+
+    _lock = threading.Lock()
+    _state = {
+        "expiry_ts": None,
+        "last_success": None,
+        "check_success": None,
+        "failures_total": 0,
+    }
+
+
+    def read_account():
+        try:
+            with open(ACCOUNT_FILE, "r", encoding="utf-8") as handle:
+                return handle.read().strip()
+        except OSError:
+            return ""
+
+
+    def _parse_expiry(value):
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+        if not isinstance(value, str) or not value.strip():
+            return None
+        text = value.strip().replace("Z", "+00:00")
+        try:
+            parsed = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.timestamp()
+
+
+    def check_once():
+        account = read_account()
+        if not account:
+            return
+        url = f"{API_BASE}/{account}/"
+        request = urllib.request.Request(
+            url,
+            headers={"Accept": "application/json", "User-Agent": "mullvad-account-exporter/1"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            expiry = _parse_expiry(payload.get("expiry"))
+            if expiry is None:
+                raise ValueError("expiry missing or unparsable")
+        except Exception as error:  # never log the URL: it contains the account number
+            reason = (
+                f"HTTP {error.code}"
+                if isinstance(error, urllib.error.HTTPError)
+                else type(error).__name__
+            )
+            with _lock:
+                _state["check_success"] = False
+                _state["failures_total"] += 1
+            print(f"mullvad account check failed: {reason}", flush=True)
+            return
+        with _lock:
+            _state["expiry_ts"] = expiry
+            _state["last_success"] = time.time()
+            _state["check_success"] = True
+        print(
+            "mullvad account check ok: expires "
+            + datetime.fromtimestamp(expiry, timezone.utc).isoformat(),
+            flush=True,
+        )
+
+
+    def _fmt(value):
+        return f"{value:.3f}".rstrip("0").rstrip(".")
+
+
+    def render_metrics():
+        now = time.time()
+        configured = bool(read_account())
+        with _lock:
+            state = dict(_state)
+        lines = [
+            "# HELP mullvad_account_configured 1 when a Mullvad account number is configured, 0 otherwise.",
+            "# TYPE mullvad_account_configured gauge",
+            f"mullvad_account_configured {1 if configured else 0}",
+            "# HELP mullvad_account_check_success 1 when the most recent Mullvad API check succeeded, 0 when it failed.",
+            "# TYPE mullvad_account_check_success gauge",
+        ]
+        if state["check_success"] is not None:
+            lines.append(f"mullvad_account_check_success {1 if state['check_success'] else 0}")
+        lines += [
+            "# HELP mullvad_account_check_failures_total Total failed Mullvad API checks.",
+            "# TYPE mullvad_account_check_failures_total counter",
+            f"mullvad_account_check_failures_total {state['failures_total']}",
+            "# HELP mullvad_account_last_success_timestamp_seconds Unix time of the last successful Mullvad API check.",
+            "# TYPE mullvad_account_last_success_timestamp_seconds gauge",
+        ]
+        if state["last_success"] is not None:
+            lines.append(
+                f"mullvad_account_last_success_timestamp_seconds {_fmt(state['last_success'])}"
+            )
+        if state["expiry_ts"] is not None:
+            lines += [
+                "# HELP mullvad_account_expiry_timestamp_seconds Unix time when the Mullvad account expires (last successful observation).",
+                "# TYPE mullvad_account_expiry_timestamp_seconds gauge",
+                f"mullvad_account_expiry_timestamp_seconds {_fmt(state['expiry_ts'])}",
+                "# HELP mullvad_account_days_remaining Days until the Mullvad account expires (last successful observation, negative once past).",
+                "# TYPE mullvad_account_days_remaining gauge",
+                f"mullvad_account_days_remaining {_fmt((state['expiry_ts'] - now) / 86400.0)}",
+            ]
+        return "\n".join(lines) + "\n"
+
+
+    class Handler(BaseHTTPRequestHandler):
+        def _send(self, code, body, content_type):
+            self.send_response(code)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            if path in ("/metrics", "/"):
+                self._send(200, render_metrics().encode(), "text/plain; version=0.0.4; charset=utf-8")
+            elif path == "/healthz":
+                self._send(200, b"ok\n", "text/plain; charset=utf-8")
+            else:
+                self._send(404, b"not found\n", "text/plain; charset=utf-8")
+
+        def log_message(self, *args):
+            pass
+
+
+    def _loop():
+        while True:
+            check_once()
+            time.sleep(POLL_INTERVAL)
+
+
+    def main():
+        threading.Thread(target=_loop, daemon=True).start()
+        server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+        print(
+            f"mullvad-account-exporter listening on :{PORT} (configured={bool(read_account())})",
+            flush=True,
+        )
+        server.serve_forever()
+
+
+    if __name__ == "__main__":
+        main()
