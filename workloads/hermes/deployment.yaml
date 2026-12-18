@@ -735,7 +735,7 @@ spec:
               cpu: 50m
               memory: 256Mi
             limits:
-              cpu: "2"
+              cpu: "4"
               memory: 6Gi
           volumeMounts:
             - name: dshm
