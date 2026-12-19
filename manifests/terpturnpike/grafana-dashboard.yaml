@@ -675,7 +675,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "time() - terp_store_last_success_timestamp_seconds{platform=~\"$platform\"}",
+              "expr": "time() - max by (store, store_name, platform) (terp_store_last_success_timestamp_seconds{platform=~\"$platform\"})",
               "instant": true,
               "format": "table",
               "legendFormat": ""
@@ -686,7 +686,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "terp_store_refresh_interval_seconds{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_refresh_interval_seconds{platform=~\"$platform\"})",
               "instant": true,
               "format": "table",
               "legendFormat": ""
@@ -697,7 +697,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "terp_store_listings{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_listings{platform=~\"$platform\"})",
               "instant": true,
               "format": "table",
               "legendFormat": ""
@@ -708,7 +708,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "terp_store_deals{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_deals{platform=~\"$platform\"})",
               "instant": true,
               "format": "table",
               "legendFormat": ""
@@ -719,7 +719,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "terp_store_consecutive_failures{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_consecutive_failures{platform=~\"$platform\"})",
               "instant": true,
               "format": "table",
               "legendFormat": ""
@@ -730,7 +730,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "terp_lab_coverage_ratio{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_lab_coverage_ratio{platform=~\"$platform\"})",
               "instant": true,
               "format": "table",
               "legendFormat": ""
@@ -741,7 +741,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "terp_store_sanity_guard{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_sanity_guard{platform=~\"$platform\"})",
               "instant": true,
               "format": "table",
               "legendFormat": ""
@@ -752,7 +752,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "(time() - terp_store_last_success_timestamp_seconds{platform=~\"$platform\"}) / terp_store_refresh_interval_seconds{platform=~\"$platform\"}",
+              "expr": "(time() - max by (store, store_name, platform) (terp_store_last_success_timestamp_seconds{platform=~\"$platform\"})) / max by (store, store_name, platform) (terp_store_refresh_interval_seconds{platform=~\"$platform\"})",
               "instant": true,
               "format": "table",
               "legendFormat": ""
