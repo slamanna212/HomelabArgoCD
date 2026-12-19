@@ -22,4 +22,8 @@ data:
   LLM_BASE_URL: "https://api.deepseek.com"
   LLM_MODEL: "deepseek-flash"
   LLM_DAILY_CAP: "500"
+  # Platforms fetched through impit with a real Chrome TLS/HTTP2 fingerprint (apps/scraper/src/browser-fetch.ts).
+  # Jane's search API and dutchie.com are behind Cloudflare, which blocks Node's own fetch fingerprint
+  # with a 403 even from the home IP. Comma-separated platforms; empty = every platform uses Node's fetch.
+  BROWSER_TLS_PLATFORMS: "jane,dutchie"
   LOG_LEVEL: "info"
