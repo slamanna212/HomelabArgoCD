@@ -1,0 +1,141 @@
+# TerpTurnpike scraper alerts (PLAN §4.9, addenda §A1). Routed by the existing Alertmanager → Discord
+# setup. Every store-level alert keeps the series' store, store_name and platform labels and names
+# the location in its summary, so the Discord message says which dispensary is failing.
+# Platform-wide alerts (blocked, block rate) fire once per platform, not once per store.
+#
+# Lives in `monitoring` (like astra / degoog) because the `manifests` Application syncs it, and that
+# Application does not create the terpturnpike namespace: on the first sync the namespace may not
+# exist yet. Alerts still carry namespace="terpturnpike" from the scraped series.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: terpturnpike-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: terpturnpike-scraper
+      rules:
+        - alert: TerpScraperDown
+          expr: absent(up{job="terpturnpike/terp-scraper"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike scraper is down"
+            description: 'Prometheus has not scraped the terp-scraper pod for 5 minutes. No store is refreshing; the site keeps serving its last data with an aging "Prices as of" stamp.'
+
+        - alert: TerpIngestFailing
+          expr: |
+            sum(increase(terp_ingest_requests_total{result="error"}[10m])) > 0
+            unless sum(increase(terp_ingest_requests_total{result="ok"}[10m])) > 0
+          for: 10m
+          labels:
+            severity: critical
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike uploads to the ingest Worker keep failing"
+            description: "Every request to ingest.terpturnpike.com/v1/ingest has failed for 10+ minutes. Scrapes still run but nothing reaches the site. Check the INGEST_TOKEN secret and the terpturnpike-backend Worker's logs."
+
+        - alert: TerpKeyRefreshFailing
+          expr: |
+            (time() - terp_key_refresh_last_success_timestamp_seconds) > 12 * 3600
+            or (
+              sum by (platform) (increase(terp_key_refresh_total{result="error"}[12h])) > 0
+              unless sum by (platform) (increase(terp_key_refresh_total{result="ok"}[12h])) > 0
+            )
+          for: 15m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.platform }} key refresh failing for 12+ hours"
+            description: "The {{ $labels.platform }} key/header refresh (Jane Algolia key, Cresco headers or Dutchie query hash) has not succeeded in 12 hours. The page or bundle it parses probably changed; {{ $labels.platform }} stores will start failing once the old keys are rejected."
+
+    - name: terpturnpike-stores
+      rules:
+        - alert: TerpStoreStale
+          expr: (time() - terp_store_last_success_timestamp_seconds) > 3 * terp_store_refresh_interval_seconds
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.store_name }} hasn't synced in over 3 refresh intervals"
+            description: "{{ $labels.store_name }} ({{ $labels.store }}, {{ $labels.platform }}) last refreshed successfully {{ $value | humanizeDuration }} ago. Its prices on the site are going stale."
+
+        - alert: TerpStoreFailing
+          expr: terp_store_consecutive_failures >= 3
+          for: 1m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.store_name }}: last {{ $value }} syncs failed"
+            description: "The last {{ $value }} refreshes of {{ $labels.store_name }} ({{ $labels.store }}, {{ $labels.platform }}) failed in a row. Check the scraper logs for store={{ $labels.store }}."
+
+        - alert: TerpListingCountAnomaly
+          expr: terp_store_sanity_guard == 1
+          for: 1m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.store_name }}: menu shrank or failed part-way; removals withheld"
+            description: "The sanity guard tripped for {{ $labels.store_name }} ({{ $labels.store }}, {{ $labels.platform }}): the refresh returned under 70% of the previous listing count or failed part-way. Only new and changed items were sent; nothing was removed from the site."
+
+        - alert: TerpStoreEmpty
+          expr: terp_store_listings == 0
+          for: 10m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.store_name }} reports 0 products"
+            description: "{{ $labels.store_name }} ({{ $labels.store }}, {{ $labels.platform }}) returned an empty menu. This usually means the store switched platforms or moved its menu; check the store registry."
+
+        - alert: TerpLabCoverageDrop
+          expr: |
+            terp_lab_coverage_ratio < 0.5 * (terp_lab_coverage_ratio offset 1d)
+            and (terp_lab_coverage_ratio offset 1d) > 0.2
+          for: 1h
+          labels:
+            severity: info
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.store_name }}: terpene coverage halved"
+            description: "Share of {{ $labels.store_name }} listings with terpene data fell to {{ $value | humanizePercentage }} (from over double that a day ago). The platform probably moved a field; check the {{ $labels.platform }} adapter."
+
+    - name: terpturnpike-platforms
+      rules:
+        - alert: TerpPlatformBlocked
+          expr: max by (platform) (terp_circuit_open) == 1
+          for: 15m
+          labels:
+            severity: critical
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.platform }} circuit breaker open for 15+ minutes"
+            description: "The scraper stopped calling {{ $labels.platform }} after repeated failures and has not recovered for 15 minutes. Every {{ $labels.platform }} store is going stale. Check for 403s/challenges (terp_block_events_total) and whether the home IP is being blocked."
+
+        - alert: TerpBlockRateHigh
+          expr: sum by (platform) (increase(terp_block_events_total[1h])) > 10
+          for: 15m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.platform }} is blocking requests frequently"
+            description: "{{ $value | humanize }} blocks (403 / 429 / challenge) from {{ $labels.platform }} in the last hour, even if refreshes still succeed. Consider longer intervals for {{ $labels.platform }} before it escalates to a full block."
+
+        - alert: TerpLlmCapHit
+          expr: terp_llm_cap_hit == 1
+          for: 1h
+          labels:
+            severity: info
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike AI judge hit its daily call cap"
+            description: "The AI match judge has used today's LLM_DAILY_CAP. Uncertain pairs wait in the queue (terp_judge_queue_depth) until tomorrow; listings stay published as separate products meanwhile."

@@ -1,0 +1,119 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: terp-scraper
+  namespace: terpturnpike
+  labels:
+    app: terp-scraper
+spec:
+  # Exactly one scraper: it owns per-host request limits, the circuit breakers and the SQLite state
+  # on a ReadWriteOnce volume. Two would double the request rate against every dispensary and race
+  # on the state. Recreate so a rollout never runs two at once.
+  replicas: 1
+  strategy:
+    type: Recreate
+    rollingUpdate: null
+  selector:
+    matchLabels:
+      app: terp-scraper
+  template:
+    metadata:
+      labels:
+        app: terp-scraper
+    spec:
+      # Scrapes go out the home connection directly. Never add a VPN sidecar: VPN exits are treated
+      # like datacenter addresses and get 403s (PLAN §2, §4.3).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 40
+      # The image is private on GHCR; terp-ghcr-pull comes from external-secrets.yaml.
+      imagePullSecrets:
+        - name: terp-ghcr-pull
+      containers:
+        - name: scraper
+          # Immutable per-commit tag from .github/workflows/scraper-image.yml (sha-<12-char commit>).
+          # Bump by replacing the sha once that workflow has pushed the image, like astra.
+          image: ghcr.io/slamanna212/terpturnpike-scraper:sha-f87e939116a4
+          imagePullPolicy: IfNotPresent
+          args: ["dist/main.js"]
+          envFrom:
+            - configMapRef:
+                name: terp-scraper-config
+          env:
+            - name: STATE_DIR
+              value: /data
+            - name: METRICS_PORT
+              value: "9464"
+            - name: INGEST_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: terp-scraper-secrets
+                  key: ingest-token
+            - name: R2_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: terp-scraper-secrets
+                  key: r2-access-key-id
+            - name: R2_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: terp-scraper-secrets
+                  key: r2-secret
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: terp-scraper-secrets
+                  key: llm-api-key
+          ports:
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: metrics
+            periodSeconds: 15
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: state
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: terp-scraper-state
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

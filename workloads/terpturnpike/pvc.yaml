@@ -1,0 +1,16 @@
+# Scraper state: SQLite (last hashes sent per store, product index for matching, deals, refreshed
+# platform keys, SweedPOS lab cache, AI-judge queue/cache). Losing it is survivable — the scraper
+# rebuilds hashes from GET /v1/state/:store — but the lab cache and judge cache cost an hour of
+# extra requests and LLM calls to rebuild, hence the k8up backup.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: terp-scraper-state
+  namespace: terpturnpike
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi

@@ -1,0 +1,25 @@
+# Non-secret scraper settings. Everything here has a default in apps/scraper/src/config.ts; only the
+# values that differ from the defaults (or that point at real infrastructure) are set.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: terp-scraper-config
+  namespace: terpturnpike
+data:
+  # The terpturnpike-backend Worker (apps/backend), not the site.
+  INGEST_URL: "https://ingest.terpturnpike.com"
+  # Admin dictionary sync and learned brand aliases (packages/core/src/dictionaries.ts).
+  DICTIONARY_REFRESH_MIN: "10"
+  ALIAS_LEARN_HOURS: "6"
+  # R2 S3 API endpoint: https://<cloudflare-account-id>.r2.cloudflarestorage.com
+  # Empty disables the raw archive (the scraper logs a warning); fill in before the first sync.
+  R2_ENDPOINT: "https://c926c86261b17f93792f137e952434b3.r2.cloudflarestorage.com"
+  R2_BUCKET: "terp-raw"
+  # AI match judge on the DeepSeek platform (PLAN §7.1). `deepseek-flash` is DeepSeek's alias for its
+  # newest Flash model. The defaults in config.ts already turn thinking off (LLM_EXTRA_BODY), use
+  # JSON mode (LLM_RESPONSE_MODE=json_object) and cap replies at LLM_MAX_TOKENS=4096.
+  # Empty LLM_MODEL disables the AI judge: uncertain pairs then go straight to the human review queue.
+  LLM_BASE_URL: "https://api.deepseek.com"
+  LLM_MODEL: "deepseek-flash"
+  LLM_DAILY_CAP: "500"
+  LOG_LEVEL: "info"
