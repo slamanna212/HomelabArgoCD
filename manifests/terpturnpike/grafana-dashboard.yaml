@@ -1934,8 +1934,8 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (endpoint, result) (increase(terp_ingest_requests_total[1h]))",
-              "legendFormat": "{{endpoint}} {{result}}",
+              "expr": "sum by (exported_endpoint, result) (increase(terp_ingest_requests_total[1h]))",
+              "legendFormat": "{{exported_endpoint}} {{result}}",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
