@@ -118,7 +118,7 @@ spec:
             app: terpturnpike
           annotations:
             summary: "{{ $labels.platform }} circuit breaker open for 15+ minutes"
-            description: "The scraper stopped calling {{ $labels.platform }} after repeated failures and has not recovered for 15 minutes. Every {{ $labels.platform }} store is going stale. Check for 403s/challenges (terp_block_events_total) and whether the home IP is being blocked."
+            description: "The scraper stopped calling {{ $labels.platform }} after repeated failures. While open, one canary store probes every few minutes, so 15 minutes of open means those probes keep failing and every {{ $labels.platform }} store is going stale. Check terp_circuit_probe_total (result=error), 403s/challenges (terp_block_events_total) and whether the home IP is being blocked."
 
         - alert: TerpBlockRateHigh
           expr: sum by (platform) (increase(terp_block_events_total[1h])) > 10
@@ -130,6 +130,36 @@ spec:
             summary: "{{ $labels.platform }} is blocking requests frequently"
             description: "{{ $value | humanize }} blocks (403 / 429 / challenge) from {{ $labels.platform }} in the last hour, even if refreshes still succeed. Consider longer intervals for {{ $labels.platform }} before it escalates to a full block."
 
+        - alert: TerpTransportExhausted
+          expr: sum by (platform) (increase(terp_transport_exhausted_total[30m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "every transport on the {{ $labels.platform }} ladder is blocked"
+            description: "Browser, Firecrawl and curl all came back blocked for {{ $labels.platform }}. Nothing is being fetched from that platform. Compare terp_transport_blocks_total per rung: the top rung is burnt, so either bump BROWSER_TLS_PROFILE or reorder/remove the exhausted rungs."
+
+        - alert: TerpRegistryMismatch
+          expr: increase(terp_registry_mismatch_total[24h]) > 0
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.store_name }}'s storefront no longer describes the registered store"
+            description: "The registry self-check fetched the storefront and could not find the store's own id in it — the store was re-created on the platform, moved, or the id was re-issued. Menus for this store will come back empty. Check the registry-check warning in the logs for the id the storefront now uses."
+
+        - alert: TerpRegistryUnreachable
+          expr: increase(terp_registry_unreachable_total[6h]) >= 2
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.store_name }}'s storefront is not answering"
+            description: "Two or more registry self-checks in six hours could not fetch {{ $labels.store_name }}'s storefront. The store's menu source may be dead (as letsascend.com/api-4/graphql was) rather than blocked — check whether the platform moved its API host."
+
         - alert: TerpLlmCapHit
           expr: terp_llm_cap_hit == 1
           for: 1h
@@ -139,3 +169,62 @@ spec:
           annotations:
             summary: "TerpTurnpike AI judge hit its daily call cap"
             description: "The AI match judge has used today's LLM_DAILY_CAP. Uncertain pairs wait in the queue (terp_judge_queue_depth) until tomorrow; listings stay published as separate products meanwhile."
+
+    # SCALING_PLAN P0a: background processor (image QA, duplicate review; recommendations and the search
+    # index once P3a ships). The processor runs inside the scraper process, so the scrape target is the
+    # same pod: TerpScraperDown above is its missing-target alert. These rules see only series the
+    # running image exports; until then they have no data and stay silent (dashboards show N/A).
+    # Idle is not failure: an empty backlog reports oldest-pending 0 and never alerts.
+    - name: terpturnpike-processor
+      rules:
+        - alert: TerpProcessorStalled
+          expr: |
+            (time() - max by (task) (terp_processor_last_check_timestamp_seconds))
+              > 2 * max by (task) (terp_processor_interval_seconds) + 600
+            and on () max(up{job="terpturnpike/terp-scraper"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike {{ $labels.task }} has stopped checking its backlog"
+            description: "The scraper pod is up but the {{ $labels.task }} task has not checked its backlog for more than two scheduled cycles plus 10 minutes. Its output is going stale. Look for a stuck loop or repeated errors in the scraper logs (component image-classifier / judge)."
+
+        - alert: TerpProcessorBacklogAging
+          expr: |
+            (
+              max by (task) (terp_processor_oldest_pending_seconds)
+                > 2 * max by (task) (terp_processor_interval_seconds)
+              and max by (task) (terp_processor_pending) > 0
+              and max by (task) (delta(terp_processor_pending[1h])) >= 0
+            )
+            unless on (task) label_replace(max(terp_llm_cap_hit) == 1, "task", "duplicate_review", "", "")
+          for: 2h
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike {{ $labels.task }} backlog is growing and older than two cycles"
+            description: "The oldest waiting {{ $labels.task }} item is older than two scheduled cycles and the backlog has not shrunk for two hours. Work is arriving faster than it drains, or the task is failing items. Check terp_processor_duration_seconds and CPU throttling on the Resources row. (A duplicate-review backlog while the LLM daily cap is hit is expected and excluded.)"
+
+        - alert: TerpPublishFailing
+          expr: |
+            sum by (kind) (increase(terp_publish_total{outcome!="ok"}[30m])) > 0
+            unless sum by (kind) (increase(terp_publish_total{outcome="ok"}[30m])) > 0
+          for: 30m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike {{ $labels.kind }} publication keeps failing"
+            description: "Every {{ $labels.kind }} publication has failed or been rejected for 30+ minutes (matches = POST /v1/matches; recommendations / search_index = R2 objects). The site keeps the previous valid generation; new derived data is not reaching it."
+
+        - alert: TerpProcessorRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", container="scraper"}[1h]) > 2
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike scraper/processor container restarted {{ $value | humanize }} times in an hour"
+            description: "The scraper container keeps restarting (OOM or crash). Scheduled menu checks and background processing both stop on every restart; compare RSS against the memory limit on the Resources row."
