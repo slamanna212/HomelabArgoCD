@@ -225,7 +225,6 @@ spec:
             summary: "TerpTurnpike scraper/processor container restarted {{ $value | humanize }} times in an hour"
             description: "The container keeps restarting. Compare RSS against the memory limit on the Resources row."
 
-
         - alert: TerpDerivedDown
           expr: |
             kube_deployment_spec_replicas{namespace="terpturnpike", deployment="terp-derived"} > 0
