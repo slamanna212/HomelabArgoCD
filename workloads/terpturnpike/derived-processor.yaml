@@ -1,0 +1,129 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: terp-derived
+  namespace: terpturnpike
+  labels:
+    app: terp-derived
+spec:
+  # Stage the new image, bucket binding and scoped secret before scaling to one.
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: terp-derived
+  template:
+    metadata:
+      labels:
+        app: terp-derived
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: terp-ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: derived
+          image: ghcr.io/slamanna212/terpturnpike-scraper:sha-d569e6899faa
+          args: ["dist/derived.js"]
+          env:
+            - name: DERIVED_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: terp-scraper-config
+                  key: INGEST_URL
+            - name: DERIVED_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: terp-derived-secrets
+                  key: derived-token
+          ports:
+            - name: metrics
+              containerPort: 9464
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: metrics
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: state
+              mountPath: /data
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: terp-derived-state
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: terp-derived-state
+  namespace: terpturnpike
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: terp-derived
+  namespace: terpturnpike
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: terp-derived
+  namespaceSelector:
+    matchNames:
+      - terpturnpike
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-derived-scrape
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-derived
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9464

@@ -170,25 +170,21 @@ spec:
             summary: "TerpTurnpike AI judge hit its daily call cap"
             description: "The AI match judge has used today's LLM_DAILY_CAP. Uncertain pairs wait in the queue (terp_judge_queue_depth) until tomorrow; listings stay published as separate products meanwhile."
 
-    # SCALING_PLAN P0a: background processor (image QA, duplicate review; recommendations and the search
-    # index once P3a ships). The processor runs inside the scraper process, so the scrape target is the
-    # same pod: TerpScraperDown above is its missing-target alert. These rules see only series the
-    # running image exports; until then they have no data and stay silent (dashboards show N/A).
-    # Idle is not failure: an empty backlog reports oldest-pending 0 and never alerts.
+    # Empty backlogs report oldest-pending zero. Derived processing has a separate scrape target.
     - name: terpturnpike-processor
       rules:
         - alert: TerpProcessorStalled
           expr: |
             (time() - max by (task) (terp_processor_last_check_timestamp_seconds))
               > 2 * max by (task) (terp_processor_interval_seconds) + 600
-            and on () max(up{job="terpturnpike/terp-scraper"}) == 1
+            and on () max(up{job=~"terpturnpike/terp-(scraper|derived)"}) == 1
           for: 15m
           labels:
             severity: warning
             app: terpturnpike
           annotations:
             summary: "TerpTurnpike {{ $labels.task }} has stopped checking its backlog"
-            description: "The scraper pod is up but the {{ $labels.task }} task has not checked its backlog for more than two scheduled cycles plus 10 minutes. Its output is going stale. Look for a stuck loop or repeated errors in the scraper logs (component image-classifier / judge)."
+            description: "The metrics target is reachable but the {{ $labels.task }} task has not checked its backlog for more than two scheduled cycles plus 10 minutes. Its output is going stale. Look for a stuck loop or repeated errors in the scraper logs."
 
         - alert: TerpProcessorBacklogAging
           expr: |
@@ -220,11 +216,24 @@ spec:
             description: "Every {{ $labels.kind }} publication has failed or been rejected for 30+ minutes (matches = POST /v1/matches; recommendations / search_index = R2 objects). The site keeps the previous valid generation; new derived data is not reaching it."
 
         - alert: TerpProcessorRestarting
-          expr: increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", container="scraper"}[1h]) > 2
+          expr: increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", container=~"scraper|derived"}[1h]) > 2
           for: 5m
           labels:
             severity: warning
             app: terpturnpike
           annotations:
             summary: "TerpTurnpike scraper/processor container restarted {{ $value | humanize }} times in an hour"
-            description: "The scraper container keeps restarting (OOM or crash). Scheduled menu checks and background processing both stop on every restart; compare RSS against the memory limit on the Resources row."
+            description: "The container keeps restarting. Compare RSS against the memory limit on the Resources row."
+
+
+        - alert: TerpDerivedDown
+          expr: |
+            kube_deployment_spec_replicas{namespace="terpturnpike", deployment="terp-derived"} > 0
+            unless on () up{job="terpturnpike/terp-derived"} == 1
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike derived processor metrics are missing"
+            description: "The derived processor is scheduled to run and Prometheus has no healthy scrape target. Check pod status, PodMonitor discovery and the monitoring NetworkPolicy."
