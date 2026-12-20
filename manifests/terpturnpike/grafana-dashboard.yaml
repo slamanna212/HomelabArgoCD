@@ -77,7 +77,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "count(terp_store_consecutive_failures == 0)",
+              "expr": "count(max by (store, store_name, platform) (terp_store_consecutive_failures) == 0)",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -121,7 +121,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "count(terp_store_consecutive_failures >= 3) or vector(0)",
+              "expr": "count(max by (store, store_name, platform) (terp_store_consecutive_failures) >= 3) or vector(0)",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -165,7 +165,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(terp_store_listings)",
+              "expr": "sum(max by (store, store_name, platform) (terp_store_listings))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -209,7 +209,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(terp_store_deals)",
+              "expr": "sum(max by (store, store_name, platform) (terp_store_deals))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -253,7 +253,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(terp_circuit_open) or vector(0)",
+              "expr": "sum(max by (platform) (terp_circuit_open)) or vector(0)",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -385,7 +385,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_judge_queue_depth",
+              "expr": "max(terp_judge_queue_depth)",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -415,7 +415,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "terp_scraper_info",
+              "expr": "max by (version) (terp_scraper_info)",
               "instant": true,
               "legendFormat": "{{version}}"
             }
@@ -475,7 +475,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "time() - terp_scraper_process_start_time_seconds",
+              "expr": "time() - max(terp_scraper_process_start_time_seconds)",
               "instant": true,
               "legendFormat": ""
             }
@@ -1092,7 +1092,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "time() - terp_store_last_success_timestamp_seconds{platform=~\"$platform\"}",
+              "expr": "time() - max by (store, store_name, platform) (terp_store_last_success_timestamp_seconds{platform=~\"$platform\"})",
               "legendFormat": "{{store_name}}",
               "datasource": {
                 "type": "prometheus",
@@ -1123,7 +1123,7 @@ data:
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "time() - terp_store_last_attempt_timestamp_seconds{platform=~\"$platform\"}",
+              "expr": "time() - max by (store, store_name, platform) (terp_store_last_attempt_timestamp_seconds{platform=~\"$platform\"})",
               "legendFormat": "{{store_name}}"
             }
           ],
@@ -1199,7 +1199,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_store_consecutive_failures{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_consecutive_failures{platform=~\"$platform\"})",
               "legendFormat": "{{store_name}}",
               "datasource": {
                 "type": "prometheus",
@@ -1309,7 +1309,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_store_listings{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_listings{platform=~\"$platform\"})",
               "legendFormat": "{{store_name}}",
               "datasource": {
                 "type": "prometheus",
@@ -1364,7 +1364,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_store_deals{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_deals{platform=~\"$platform\"})",
               "legendFormat": "{{store_name}}",
               "datasource": {
                 "type": "prometheus",
@@ -1419,7 +1419,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_store_listing_drop_ratio{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_listing_drop_ratio{platform=~\"$platform\"})",
               "legendFormat": "{{store_name}}",
               "datasource": {
                 "type": "prometheus",
@@ -1474,7 +1474,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_store_sanity_guard{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_store_sanity_guard{platform=~\"$platform\"})",
               "legendFormat": "{{store_name}}",
               "datasource": {
                 "type": "prometheus",
@@ -1581,7 +1581,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_lab_coverage_ratio{platform=~\"$platform\"}",
+              "expr": "max by (store, store_name, platform) (terp_lab_coverage_ratio{platform=~\"$platform\"})",
               "legendFormat": "{{store_name}}",
               "datasource": {
                 "type": "prometheus",
@@ -1704,7 +1704,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_circuit_open{platform=~\"$platform\"}",
+              "expr": "max by (platform) (terp_circuit_open{platform=~\"$platform\"})",
               "legendFormat": "{{platform}}",
               "datasource": {
                 "type": "prometheus",
@@ -2099,7 +2099,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "time() - terp_key_refresh_last_success_timestamp_seconds",
+              "expr": "time() - max by (platform) (terp_key_refresh_last_success_timestamp_seconds)",
               "legendFormat": "{{platform}}",
               "datasource": {
                 "type": "prometheus",
@@ -2167,7 +2167,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_lab_queue_depth",
+              "expr": "max by (platform) (terp_lab_queue_depth)",
               "legendFormat": "{{platform}}",
               "datasource": {
                 "type": "prometheus",
@@ -2332,7 +2332,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_judge_queue_depth",
+              "expr": "max(terp_judge_queue_depth)",
               "legendFormat": "queue depth",
               "datasource": {
                 "type": "prometheus",
@@ -2350,7 +2350,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "terp_llm_cap_hit",
+              "expr": "max(terp_llm_cap_hit)",
               "legendFormat": "cap hit",
               "datasource": {
                 "type": "prometheus",
@@ -2460,7 +2460,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "terp_scraper_process_resident_memory_bytes",
+              "expr": "max(terp_scraper_process_resident_memory_bytes)",
               "legendFormat": "RSS",
               "datasource": {
                 "type": "prometheus",
@@ -2469,7 +2469,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "terp_scraper_nodejs_heap_size_used_bytes",
+              "expr": "max(terp_scraper_nodejs_heap_size_used_bytes)",
               "legendFormat": "heap used",
               "datasource": {
                 "type": "prometheus",
@@ -2534,6 +2534,6 @@ data:
       "timezone": "browser",
       "title": "TerpTurnpike Scraper",
       "uid": "terpturnpike-scraper",
-      "version": 2,
+      "version": 3,
       "weekStart": ""
     }
