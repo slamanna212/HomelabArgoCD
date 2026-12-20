@@ -19,3 +19,5 @@ spec:
       relabelings:
         - targetLabel: job
           replacement: astra-performance
+          # prometheus-operator v0.90.1 CRD default; explicit so ArgoCD's SSA diff is empty.
+          action: replace
