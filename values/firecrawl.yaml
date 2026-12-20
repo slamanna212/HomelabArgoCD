@@ -119,7 +119,7 @@ rabbitmq:
 
 image:
   repository: ghcr.io/firecrawl/firecrawl
-  tag: "2.11.683"
+  tag: "2.11.979"
   pullPolicy: IfNotPresent
   dockerSecretEnabled: false
 
