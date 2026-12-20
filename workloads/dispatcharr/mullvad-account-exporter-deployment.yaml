@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mullvad-account-exporter
+  namespace: dispatcharr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mullvad-account-exporter
+  template:
+    metadata:
+      labels:
+        app: mullvad-account-exporter
+        component: exporter
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: exporter
+          # Same image family as the ai-usage collector in the hermes pod; Renovate's
+          # python docker regex manager tracks the tag. Stdlib only — no requirements.txt.
+          image: python:3.12-alpine
+          command: ["python3", "/app/exporter.py"]
+          env:
+            # The account number is mounted as a secret volume (below) and re-read on
+            # every poll — env vars would freeze at pod start, so a Key Vault secret
+            # created after the pod started would otherwise need a restart. Until
+            # ExternalSecret mullvad-account-secret syncs, the pod still runs and reports
+            # mullvad_account_configured 0 (alerts stay silent, no false expiry).
+            - name: MULLVAD_ACCOUNT_FILE
+              value: /etc/mullvad/account-number
+            - name: POLL_INTERVAL
+              value: "1800"
+            - name: PORT
+              value: "9100"
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+          ports:
+            - name: metrics
+              containerPort: 9100
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 9100
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9100
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: script
+              mountPath: /app
+              readOnly: true
+            - name: account
+              mountPath: /etc/mullvad
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: script
+          configMap:
+            name: mullvad-account-exporter
+            defaultMode: 0555
+        - name: account
+          secret:
+            secretName: mullvad-account-secret
+            optional: true
+            defaultMode: 0400
+        - name: tmp
+          emptyDir: {}

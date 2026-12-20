@@ -1,0 +1,85 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: mullvad-account-alerts
+  namespace: dispatcharr
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: mullvad-account
+      rules:
+        # Advance warning. Exposed by mullvad-account-exporter (workloads/dispatcharr/
+        # mullvad-account-exporter-*.yaml) from GET
+        # https://api.mullvad.net/public/accounts/v1/<account>/ -> .expiry. Requires a
+        # successful check in the last 6h so a stale observation cannot pin the alert on.
+        # `and` keeps the left-hand value (seconds remaining) so $value is readable.
+        - alert: MullvadAccountExpiringSoon
+          expr: |
+            (mullvad_account_expiry_timestamp_seconds - time())
+            and ((mullvad_account_expiry_timestamp_seconds - time()) < 3 * 86400)
+            and ((mullvad_account_expiry_timestamp_seconds - time()) > 0)
+            and ((time() - mullvad_account_last_success_timestamp_seconds) < 6 * 3600)
+          for: 10m
+          labels:
+            severity: warning
+            app: dispatcharr
+          annotations:
+            summary: "Mullvad account expires in under 3 days"
+            description: >-
+              The Mullvad account behind the Dispatcharr and sxm-proxy gluetun tunnels has
+              {{ $value | humanizeDuration }} of time left. Add time at
+              https://mullvad.net/en/account before it runs out — once it expires the tunnel
+              starts cycling every few seconds and all provider streams fail.
+
+        - alert: MullvadAccountExpired
+          expr: |
+            (mullvad_account_expiry_timestamp_seconds - time())
+            and ((mullvad_account_expiry_timestamp_seconds - time()) <= 0)
+            and ((time() - mullvad_account_last_success_timestamp_seconds) < 6 * 3600)
+          for: 1m
+          labels:
+            severity: critical
+            app: dispatcharr
+          annotations:
+            summary: "Mullvad account time has expired"
+            description: >-
+              The Mullvad account behind the Dispatcharr and sxm-proxy gluetun tunnels has no
+              time left. The tunnels will cycle (gluetun restarts the WireGuard tunnel each
+              failed healthcheck, logs show "[vpn] starting") and every provider stream fails
+              until time is added at https://mullvad.net/en/account.
+
+        # The check itself must not turn into a false expiry: exporter failures keep the last
+        # observation and age its timestamp instead. This is the alert for that state.
+        - alert: MullvadAccountExpiryCheckStale
+          expr: |
+            mullvad_account_configured == 1
+            and (
+              absent(mullvad_account_last_success_timestamp_seconds)
+              or (time() - mullvad_account_last_success_timestamp_seconds) > 6 * 3600
+            )
+          for: 30m
+          labels:
+            severity: warning
+            app: dispatcharr
+          annotations:
+            summary: "Mullvad account expiry check is stale"
+            description: >-
+              The Mullvad account expiry exporter has no successful API check in the last 6
+              hours, so remaining account time is unknown. Check the
+              mullvad-account-exporter pod in the dispatcharr namespace and
+              https://api.mullvad.net/public/accounts/v1/ reachability.
+
+        - alert: MullvadAccountExporterDown
+          expr: |
+            up{job="mullvad-account-exporter"} == 0
+            or absent(up{job="mullvad-account-exporter"})
+          for: 10m
+          labels:
+            severity: warning
+            app: dispatcharr
+          annotations:
+            summary: "Mullvad account exporter is not being scraped"
+            description: >-
+              Prometheus has no healthy scrape of mullvad-account-exporter in the dispatcharr
+              namespace for 10 minutes. Account expiry alerts cannot fire while it is down.
