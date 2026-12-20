@@ -39,7 +39,7 @@ spec:
         - name: scraper
           # Immutable per-commit tag from .github/workflows/scraper-image.yml (sha-<12-char commit>).
           # Bump by replacing the sha once that workflow has pushed the image, like astra.
-          image: ghcr.io/slamanna212/terpturnpike-scraper:sha-ff47c1fdadc2
+          image: ghcr.io/slamanna212/terpturnpike-scraper:sha-d569e6899faa
           imagePullPolicy: IfNotPresent
           args: ["dist/main.js"]
           envFrom:
@@ -98,13 +98,16 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          # Image classifier (CPU CLIP, offline): +~475MiB RSS and ~1 core while draining its
+          # queue, on top of 7d observed peak 836MiB / 0.17 core for scraping. 2Gi/2CPU keeps
+          # headroom; requests cover baseline scraping.
           resources:
             requests:
-              cpu: 100m
-              memory: 384Mi
-            limits:
-              cpu: "1"
+              cpu: 250m
               memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
           volumeMounts:
             - name: state
               mountPath: /data
