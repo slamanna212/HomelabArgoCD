@@ -94,7 +94,7 @@ spec:
   targets:
     staticConfig:
       static:
-        - http://firecrawl-api.firecrawl.svc.cluster.local:3002/v0/health/readiness
+        - http://firecrawl-api.firecrawl.svc.cluster.local:3002/health/readiness
       labels:
         probe_target: Firecrawl
 ---
