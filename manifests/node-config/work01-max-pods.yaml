@@ -1,0 +1,87 @@
+# Raises kubelet's pod limit on work01 (24 cores) from the default 110 to 200. The node sat at 95-108
+# pods, so any rollout could fail with "Too many pods". Cilium gives each node a /24 (~250 pod IPs), so
+# stay well below that.
+#
+# Runs once: backs up the kubelet config, sets maxPods, restarts kubelet (running containers are not
+# touched) and restores the backup if kubelet does not become healthy. A kubeadm upgrade can reset the
+# setting; delete this Job and ArgoCD recreates it, which applies it again. To change the number, edit
+# it and delete the old Job, because a Job's pod template is immutable.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: work01-kubelet-max-pods
+  namespace: kube-system
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: work01-kubelet-max-pods
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: slama-read-k8work01v
+      hostPID: true
+      hostNetwork: true
+      containers:
+        - name: apply
+          image: busybox:1.37
+          securityContext:
+            privileged: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          env:
+            - name: MAX_PODS
+              value: "200"
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              CONFIG=/var/lib/kubelet/config.yaml
+              BACKUP=$CONFIG.before-max-pods
+              host() { nsenter -t 1 -m -u -i -n -p -- "$@"; }
+              healthy() {
+                # Healthy six times in a row, so a crash loop does not count.
+                ok=0
+                for _ in $(seq 1 45); do
+                  if wget -q -T 2 -O - http://127.0.0.1:10248/healthz 2>/dev/null | grep -q ok; then
+                    ok=$((ok + 1))
+                    [ "$ok" -ge 6 ] && return 0
+                  else
+                    ok=0
+                  fi
+                  sleep 2
+                done
+                return 1
+              }
+
+              host test -f "$CONFIG"
+              if host grep -qsE -- '--max-pods' /var/lib/kubelet/kubeadm-flags.env /etc/default/kubelet; then
+                echo "kubelet has a --max-pods flag, which overrides the config file; not changing anything"
+                exit 1
+              fi
+              if host grep -qx "maxPods: $MAX_PODS" "$CONFIG"; then
+                echo "maxPods is already $MAX_PODS"
+                exit 0
+              fi
+              healthy || { echo "kubelet is not healthy to begin with; not changing anything"; exit 1; }
+
+              host cp -p "$CONFIG" "$BACKUP"
+              host sed -i -e '/^maxPods:/d' -e "\$a maxPods: $MAX_PODS" "$CONFIG"
+              host grep -qx "maxPods: $MAX_PODS" "$CONFIG"
+              host systemctl restart kubelet || true
+              if healthy; then
+                echo "kubelet is healthy with maxPods $MAX_PODS"
+                exit 0
+              fi
+              echo "kubelet did not come back; restoring the previous config"
+              host cp -p "$BACKUP" "$CONFIG"
+              host systemctl restart kubelet
+              healthy && echo "previous config restored"
+              exit 1
