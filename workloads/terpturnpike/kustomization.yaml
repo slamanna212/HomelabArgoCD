@@ -17,6 +17,7 @@ resources:
   - k8up-backup.yaml
   - cnpg-cluster.yaml
   - prebackuppod-db.yaml
+  - migrate-job.yaml
   - cloudflared.yaml
   - deployment.yaml
   - derived-processor.yaml

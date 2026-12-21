@@ -1,0 +1,67 @@
+# Phase 2 schema release Job: applies packages/db/migrations/postgres and the pg-boss schema/queues
+# before the rest of the sync (KUBERNETES_MIGRATION_PLAN §3 "Schema changes", §4, §11).
+#
+# This is a PreSync hook, so it runs before the Application's other resources. The CNPG cluster and
+# its `terp-db-app` Secret must therefore already exist (the Phase 1 platform sync created them).
+# Do not add this Job while the CNPG cluster itself is still being created: PreSync would run
+# before that creation and block the sync that creates it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: terp-db-migrate
+  namespace: terpturnpike
+  labels:
+    app: terp-db-migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: terp-db-migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: terp-ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          # The kustomization images entry rewrites the tag for the whole Application.
+          image: ghcr.io/slamanna212/terpturnpike-runtime:sha-4fd50d2cc19d
+          imagePullPolicy: IfNotPresent
+          args: ["dist/migrate.js"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: terp-db-app
+                  key: uri
+            - name: MIGRATIONS_DIR
+              value: /app/migrations/postgres
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
