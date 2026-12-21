@@ -42,7 +42,7 @@ spec:
         - name: scraper
           # Immutable per-commit tag from .github/workflows/scraper-image.yml (sha-<12-char commit>).
           # Bump by replacing the sha once that workflow has pushed the image, like astra.
-          image: ghcr.io/slamanna212/terpturnpike-scraper:sha-6a66c80eefba
+          image: ghcr.io/slamanna212/terpturnpike-scraper:sha-3e62c30c09ad
           imagePullPolicy: IfNotPresent
           args: ["dist/main.js"]
           envFrom:
