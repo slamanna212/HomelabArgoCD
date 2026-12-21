@@ -7,7 +7,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
-  - storage-class.yaml
   - configmap.yaml
   - pvc.yaml
   - external-secrets.yaml
@@ -16,7 +15,7 @@ resources:
   - external-secret-cloudflared.yaml
   - k8up-backup.yaml
   - cnpg-cluster.yaml
-  - prebackuppod-db.yaml
+  - migrate-job.yaml
   - cloudflared.yaml
   - deployment.yaml
   - derived-processor.yaml

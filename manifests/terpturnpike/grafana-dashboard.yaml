@@ -5306,14 +5306,14 @@ data:
           "id": 102,
           "type": "stat",
           "title": "DB instances up",
-          "description": "Postgres instances reporting cnpg_collector_up == 1. Expected 3 (one primary, two streaming standbys) for terp-db.",
+          "description": "Postgres instances reporting cnpg_collector_up == 1. Expected 1 (single instance; Longhorn replicates the volume).",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "gridPos": {
             "h": 4,
-            "w": 6,
+            "w": 8,
             "x": 0,
             "y": 252
           },
@@ -5329,12 +5329,8 @@ data:
                     "value": null
                   },
                   {
-                    "color": "orange",
+                    "color": "green",
                     "value": 1
-                  },
-                  {
-                    "color": "green",
-                    "value": 3
                   }
                 ]
               },
@@ -5360,205 +5356,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "count(cnpg_collector_up{job=\"terpturnpike/terp-db\"} == 1)",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 103,
-          "type": "stat",
-          "title": "DB streaming replicas",
-          "description": "Streaming standbys connected to the primary (max cnpg_pg_replication_streaming_replicas). Expected 2; fewer triggers TerpDbRedundancyLost.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 6,
-            "y": 252
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 1
-                  },
-                  {
-                    "color": "green",
-                    "value": 2
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max(cnpg_pg_replication_streaming_replicas{job=\"terpturnpike/terp-db\"})",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 104,
-          "type": "stat",
-          "title": "DB replication lag",
-          "description": "Worst standby replay lag in seconds (cnpg_pg_replication_lag). 60s is the alert threshold; healthy LAN replay lag is sub-second.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 12,
-            "y": 252
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 60
-                  },
-                  {
-                    "color": "red",
-                    "value": 300
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max(cnpg_pg_replication_lag{job=\"terpturnpike/terp-db\"})",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 105,
-          "type": "stat",
-          "title": "DB WAL volume used",
-          "description": "Fullest terp-db WAL volume fraction (cnpg_collector_pg_wal value=size / value=volume_size). 85% is the alert threshold.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 18,
-            "y": 252
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percentunit",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 0.85
-                  },
-                  {
-                    "color": "red",
-                    "value": 0.95
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max by (namespace, job) (cnpg_collector_pg_wal{job=\"terpturnpike/terp-db\", value=\"size\"} / ignoring(value) cnpg_collector_pg_wal{job=\"terpturnpike/terp-db\", value=\"volume_size\"})",
+              "expr": "count(cnpg_collector_up{job=\"terpturnpike/terpturnpike-db\"} == 1)",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -5570,16 +5368,16 @@ data:
           "id": 106,
           "type": "stat",
           "title": "Worst DB volume used",
-          "description": "Fullest terp-db persistent volume (data or WAL) from kubelet volume stats. 85% is the alert threshold.",
+          "description": "terpturnpike-db volume fraction (data and WAL share it) from kubelet volume stats. 85% is the alert threshold.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "gridPos": {
             "h": 4,
-            "w": 6,
-            "x": 0,
-            "y": 256
+            "w": 8,
+            "x": 8,
+            "y": 252
           },
           "fieldConfig": {
             "defaults": {
@@ -5624,7 +5422,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terp-db-.+\"} / kubelet_volume_stats_capacity_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terp-db-.+\"})",
+              "expr": "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"} / kubelet_volume_stats_capacity_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"})",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -5643,8 +5441,8 @@ data:
           },
           "gridPos": {
             "h": 4,
-            "w": 6,
-            "x": 6,
+            "w": 8,
+            "x": 0,
             "y": 256
           },
           "fieldConfig": {
@@ -5705,8 +5503,8 @@ data:
           },
           "gridPos": {
             "h": 4,
-            "w": 6,
-            "x": 12,
+            "w": 8,
+            "x": 8,
             "y": 256
           },
           "fieldConfig": {
@@ -5767,8 +5565,8 @@ data:
           },
           "gridPos": {
             "h": 4,
-            "w": 6,
-            "x": 18,
+            "w": 8,
+            "x": 16,
             "y": 256
           },
           "fieldConfig": {
@@ -5833,7 +5631,7 @@ data:
           },
           "gridPos": {
             "h": 4,
-            "w": 8,
+            "w": 12,
             "x": 0,
             "y": 260
           },
@@ -5899,8 +5697,8 @@ data:
           },
           "gridPos": {
             "h": 4,
-            "w": 8,
-            "x": 8,
+            "w": 12,
+            "x": 12,
             "y": 260
           },
           "fieldConfig": {
@@ -5954,7 +5752,7 @@ data:
           "id": 112,
           "type": "stat",
           "title": "DB restarts (24h)",
-          "description": "Restarts of the postgres container in terp-db instance pods over 24h.",
+          "description": "Restarts of the postgres container in terpturnpike-db instance pods over 24h.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -5963,7 +5761,7 @@ data:
             "h": 4,
             "w": 8,
             "x": 16,
-            "y": 260
+            "y": 252
           },
           "fieldConfig": {
             "defaults": {
@@ -6008,119 +5806,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", pod=~\"terp-db-[0-9]+\", container=\"postgres\"}[24h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 113,
-          "type": "timeseries",
-          "title": "DB replication lag by instance",
-          "description": "Standby replay lag in seconds. The primary reports 0; the worst standby triggers TerpDbReplicationLag above 60s.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 264
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max by (pod) (cnpg_pg_replication_lag{job=\"terpturnpike/terp-db\"})",
-              "legendFormat": "{{pod}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 114,
-          "type": "timeseries",
-          "title": "DB WAL volume usage",
-          "description": "WAL volume fraction by instance (cnpg_collector_pg_wal value=size / value=volume_size).",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 264
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percentunit",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max by (pod) (cnpg_collector_pg_wal{job=\"terpturnpike/terp-db\", value=\"size\"} / ignoring(value) cnpg_collector_pg_wal{job=\"terpturnpike/terp-db\", value=\"volume_size\"})",
-              "legendFormat": "{{pod}}",
+              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", pod=~\"terpturnpike-db-[0-9]+\", container=\"postgres\"}[24h]))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -6132,7 +5818,7 @@ data:
           "id": 115,
           "type": "timeseries",
           "title": "DB volume usage by PVC",
-          "description": "Data and WAL PVC usage for terp-db from kubelet volume stats.",
+          "description": "Data volume usage for terpturnpike-db from kubelet volume stats.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -6141,7 +5827,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 272
+            "y": 264
           },
           "fieldConfig": {
             "defaults": {
@@ -6175,7 +5861,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terp-db-.+\"} / kubelet_volume_stats_capacity_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terp-db-.+\"})",
+              "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"} / kubelet_volume_stats_capacity_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"})",
               "legendFormat": "{{persistentvolumeclaim}}",
               "datasource": {
                 "type": "prometheus",
@@ -6197,7 +5883,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 272
+            "y": 264
           },
           "fieldConfig": {
             "defaults": {
@@ -6262,7 +5948,7 @@ data:
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 280
+            "y": 272
           },
           "fieldConfig": {
             "defaults": {

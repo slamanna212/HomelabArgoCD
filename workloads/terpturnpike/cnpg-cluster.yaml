@@ -1,86 +1,52 @@
-# TerpTurnpike's PostgreSQL: a three-instance CloudNativePG cluster (one primary and two
-# streaming standbys). Decisions and deviations are recorded in docs/migration/release.md and
-# plan §4.
+# TerpTurnpike's Postgres: one instance, because Longhorn already replicates the volume. Same
+# pattern as MatchExec (workloads/matchexec/cnpg-cluster.yaml).
 #
-# The operator creates the `terp-db-app` Secret for the initial owner `terp_owner`; release and
-# migration Jobs use that role for DDL. Application roles, Poolers, databases and grants are
-# Phase 2 work and are intentionally not created here.
+# CloudNativePG creates the Secret terpturnpike-db-app (key `uri`, pointing at the read-write
+# Service terpturnpike-db-rw) for the owner role `terp_owner`; the migration Job uses it.
+#
+# k8up annotations (applied by CNPG to the instance pod AND its PVC):
+#   - backupcommand / file-extension / backupcommand-container: k8up execs pg_dump in the pod and
+#     stores the dump, so the database gets a real logical backup every night.
+#   - k8up.io/backup: "false" keeps k8up off the PVC: a file-level copy of a live PGDATA is not
+#     consistent. The Schedule lives in k8up-backup.yaml.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
-  name: terp-db
+  name: terpturnpike-db
   namespace: terpturnpike
+  annotations:
+    # Before the migration Job (wave -1) and the workloads (wave 0).
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
-  instances: 3
-
-  # Pinned PostgreSQL 18.4 to match MatchExec. The installed operator is CloudNativePG 1.30.1
-  # (HomelabArgoCD chart 0.29.1), which supports the PostgreSQL 18 major line; 18.4 was the 1.30.0
-  # default and 1.30.1 defaults to 18.6, so this pin intentionally does not float with the
-  # operator. pg-boss requires PostgreSQL 13 or later and its suite runs on 18. Bump deliberately
-  # (a major change needs pg_upgrade), never with a floating tag.
+  instances: 1
+  # Pinned PostgreSQL 18.4, same as MatchExec. Bump deliberately (a major change needs pg_upgrade).
   imageName: ghcr.io/cloudnative-pg/postgresql:18.4
-
   bootstrap:
     initdb:
       database: terpturnpike
       owner: terp_owner
       encoding: UTF8
-      # C collation/ctype matches SQLite byte ordering (plan §4). State the provider explicitly
-      # so the container's locale environment cannot change it.
+      # C collation matches SQLite byte ordering (plan §4). It cannot be changed after initdb.
       localeProvider: libc
       localeCType: C
       localeCollate: C
-
   postgresql:
     parameters:
-      # Session timestamps are timestamptz; pin sessions and logs to UTC (plan §4).
       timezone: "UTC"
       log_timezone: "UTC"
-    # One synchronous standby out of the two: a single node drain leaves writes running. If both
-    # standbys are lost, writes block (recorded decision: required; the manual override is
-    # documented in docs/migration/release.md).
-    synchronous:
-      method: any
-      number: 1
-      dataDurability: required
-
-  # Required anti-affinity spreads the three instances over three nodes. This does not prove
-  # volume placement, disk headroom, node loss or rescheduling: verify those live before the
-  # Phase 1 gate.
-  affinity:
-    enablePodAntiAffinity: true
-    podAntiAffinityType: required
-    topologyKey: kubernetes.io/hostname
-
-  # PROVISIONAL sizes, not final. Re-check them against the Phase 0 D1 export sizes (P0-L2 is
-  # still pending) plus 3x growth before loading production data. WAL gets its own volume so a
-  # WAL burst cannot fill PGDATA. Both use the single-replica strict-local class because CNPG
-  # already replicates.
   storage:
-    storageClass: longhorn-single-local
-    size: 20Gi
-  walStorage:
-    storageClass: longhorn-single-local
+    # The three D1 databases were 361 MB together on 2026-12-21. Longhorn can expand this online.
     size: 10Gi
-
-  # Metrics are scraped by the owned PodMonitor terp-db (podmonitor-cnpg.yaml). The operator's
-  # monitoring.enablePodMonitor field is deprecated in CloudNativePG 1.30, so it is deliberately
-  # not used here.
-
-  # k8up: the logical dump is a single PreBackupPod (prebackuppod-db.yaml) that connects to the
-  # read-write Service, so the three instance pods must NOT carry a backupcommand annotation
-  # (k8up would exec it once per instance because CNPG pods have no ownerReference).
-  # Inherited k8up.io/backup: "false" excludes live PGDATA/WAL volumes from file-level backup.
-  # This gives nightly logical backups (existing schedule 02:30 UTC), not continuous WAL
-  # archival or a <=5-minute RPO: a recorded Phase 1 deviation in docs/migration/release.md.
-  inheritedMetadata:
-    annotations:
-      k8up.io/backup: "false"
-
-  # Initial homelab budget, not a measured Phase 0/2 sizing or an application pool budget.
+    storageClass: longhorn
   resources:
     requests:
       cpu: 250m
       memory: 512Mi
     limits:
       memory: 2Gi
+  inheritedMetadata:
+    annotations:
+      k8up.io/backupcommand: "sh -c 'pg_dump --clean --if-exists -Fc terpturnpike'"
+      k8up.io/file-extension: ".dump"
+      k8up.io/backupcommand-container: postgres
+      k8up.io/backup: "false"

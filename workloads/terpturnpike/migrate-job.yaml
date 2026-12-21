@@ -1,0 +1,67 @@
+# Schema release Job: applies packages/db/migrations/postgres and the pg-boss schema/queues
+# (KUBERNETES_MIGRATION_PLAN §3 "Schema changes", §4, §11).
+#
+# A Sync hook in wave -1, not PreSync: the CNPG cluster is in the same Application (wave -2), and a
+# PreSync hook would wait for a database that the sync has not created yet. Workloads are in wave 0,
+# so they still start only after the schema is current.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: terpturnpike-db-migrate
+  namespace: terpturnpike
+  labels:
+    app: terpturnpike-db-migrate
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: terpturnpike-db-migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: terp-ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          # The kustomization images entry rewrites the tag for the whole Application.
+          image: ghcr.io/slamanna212/terpturnpike-runtime:sha-4fd50d2cc19d
+          imagePullPolicy: IfNotPresent
+          args: ["dist/migrate.js"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: terpturnpike-db-app
+                  key: uri
+            - name: MIGRATIONS_DIR
+              value: /app/migrations/postgres
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

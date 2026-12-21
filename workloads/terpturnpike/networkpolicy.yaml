@@ -113,8 +113,8 @@ spec:
         - protocol: TCP
           port: 8080
 ---
-# CloudNativePG cluster `terp-db`: roles reach the read-write/read-only Services' pods on 5432;
-# instances reach each other on 5432 and the instance-manager status port 8000; the CNPG operator
+# CloudNativePG cluster `terpturnpike-db`: one instance; pods in this namespace reach it on 5432
+# (and the instance-manager status port 8000); the CNPG operator
 # (namespace cnpg-system, app.kubernetes.io/name: cloudnative-pg) reaches 5432 and 8000. Prometheus
 # scrapes the exporter sidecar on 9187 for the CNPG PodMonitor (plan §10).
 # Labels/ports: cnpg.io/cluster is the CNPG predefined label; instance manager port 8000
@@ -124,10 +124,13 @@ kind: NetworkPolicy
 metadata:
   name: allow-cnpg
   namespace: terpturnpike
+  annotations:
+    # Must exist before the cluster: the operator needs 8000 to report it healthy.
+    argocd.argoproj.io/sync-wave: "-3"
 spec:
   podSelector:
     matchLabels:
-      cnpg.io/cluster: terp-db
+      cnpg.io/cluster: terpturnpike-db
   policyTypes: [Ingress]
   ingress:
     - from:
@@ -218,7 +221,7 @@ spec:
         - protocol: TCP
           port: 53
 ---
-# Every role reaches the CNPG pods behind the read-write and read-only Services.
+# Every role reaches the CNPG pod behind the read-write Service.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -245,7 +248,7 @@ spec:
     - to:
         - podSelector:
             matchLabels:
-              cnpg.io/cluster: terp-db
+              cnpg.io/cluster: terpturnpike-db
       ports:
         - protocol: TCP
           port: 5432
