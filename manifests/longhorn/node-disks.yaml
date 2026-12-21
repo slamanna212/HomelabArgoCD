@@ -13,7 +13,9 @@ spec:
     default-disk-147f840f96f65d7f:
       path: /var/lib/longhorn
       allowScheduling: true
-      storageReserved: 44462050099
+      # 2026-12-21: was 41.41 GiB. CNPG terp-db needs 30Gi single-local volumes on
+      # both non-primary workers; this reservation left <30Gi schedulable.
+      storageReserved: 10737418240
       tags: []
     # 2026-09-17: draining this disk. /dev/sdb (confirmed on the node with
     # `findmnt -no SOURCE /var/lib/longhorn-sata`) shows sustained write-latency
@@ -63,7 +65,9 @@ spec:
     default-disk-74eb479e46641828:
       path: /var/lib/longhorn
       allowScheduling: true
-      storageReserved: 29586629836
+      # 2026-12-21: was 27.55 GiB. CNPG terp-db needs 30Gi single-local volumes on
+      # both non-primary workers; this reservation left <30Gi schedulable.
+      storageReserved: 10737418240
       tags: []
     longhorn-sata:
       path: /var/lib/longhorn-sata
