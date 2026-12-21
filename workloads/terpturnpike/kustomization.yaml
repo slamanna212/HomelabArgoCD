@@ -15,7 +15,8 @@ resources:
   - external-secret-cloudflared.yaml
   - k8up-backup.yaml
   - cnpg-cluster.yaml
-  - migrate-job.yaml
+  # Added with the first runtime image that has the final schema: applied migrations are immutable.
+  # - migrate-job.yaml
   - cloudflared.yaml
   - deployment.yaml
   - derived-processor.yaml
