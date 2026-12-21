@@ -1,10 +1,8 @@
 # Resource list for the terpturnpike Argo CD Application. The Application points at this directory,
 # so Argo CD uses this kustomization instead of discovering every YAML file automatically.
 #
-# The runtime image (ghcr.io/slamanna212/terpturnpike-runtime) is not pinned here yet: the first
-# image is built by .github/workflows/scraper-image.yml once the runtime code reaches main. After
-# that build, switch deployment.yaml/derived-processor.yaml/cronjob-refresh-keys.yaml to the new
-# image and its args and add the single `images:` entry here. See README.md.
+# The runtime image is pinned in one place below; the workload manifests use the same image name.
+# Bump this tag after .github/workflows/scraper-image.yml pushes a new runtime image. See README.md.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -28,3 +26,6 @@ resources:
   - podmonitor.yaml
   - podmonitor-cnpg.yaml
   - podmonitor-cloudflared.yaml
+images:
+  - name: ghcr.io/slamanna212/terpturnpike-runtime
+    newTag: sha-4fd50d2cc19d
