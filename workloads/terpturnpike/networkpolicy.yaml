@@ -30,3 +30,360 @@ spec:
       ports:
         - protocol: TCP
           port: 9464
+---
+# Every existing and future role (app: terp-<role>, plus the transitional terp-scraper/terp-derived
+# names) exposes Prometheus metrics on a port named `metrics`. This generic allow covers new role
+# PodMonitors; the existing scraper and derived policies above/in derived-processor.yaml stay as-is.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-role-metrics
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - terp-scraper
+          - terp-derived
+          - terp-schedule
+          - terp-scrape
+          - terp-ingest
+          - terp-labs
+          - terp-rank
+          - terp-search
+          - terp-render
+          - terp-publish
+          - terp-notify
+          - terp-api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: metrics
+---
+# cloudflared publishes its own metrics on 2000 (PodMonitor terp-cloudflared).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-cloudflared
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-cloudflared
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 2000
+---
+# The Workers VPC Service reaches the API only through this connector.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-cloudflared-to-api
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: terp-cloudflared
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# CloudNativePG cluster `terp-db`: roles reach the read-write/read-only Services' pods on 5432;
+# instances reach each other on 5432 and the instance-manager status port 8000; the CNPG operator
+# (namespace cnpg-system, app.kubernetes.io/name: cloudnative-pg) reaches 5432 and 8000. Prometheus
+# scrapes the exporter sidecar on 9187 for the CNPG PodMonitor (plan §10).
+# Labels/ports: cnpg.io/cluster is the CNPG predefined label; instance manager port 8000
+# (CloudNativePG networking/security docs).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-cnpg
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: terp-db
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 8000
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 8000
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9187
+---
+# Egress denial is scoped to future runtime role pods (app: terp-<role>), not the whole namespace.
+# The deployed terp-scraper and terp-derived pods, k8up Job pods and CNPG instance pods do not
+# carry these labels and keep their existing egress (scrape internet, k8up B2, CNPG replication
+# and backup) until they are migrated explicitly.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-role-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - terp-schedule
+          - terp-scrape
+          - terp-ingest
+          - terp-labs
+          - terp-rank
+          - terp-search
+          - terp-render
+          - terp-publish
+          - terp-notify
+          - terp-api
+  policyTypes: [Egress]
+---
+# DNS for every runtime role. Everything else is denied unless the policies below allow it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-role-dns-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - terp-schedule
+          - terp-scrape
+          - terp-ingest
+          - terp-labs
+          - terp-rank
+          - terp-search
+          - terp-render
+          - terp-publish
+          - terp-notify
+          - terp-api
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# Every role reaches the CNPG pods behind the read-write and read-only Services.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-role-to-cnpg-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - terp-schedule
+          - terp-scrape
+          - terp-ingest
+          - terp-labs
+          - terp-rank
+          - terp-search
+          - terp-render
+          - terp-publish
+          - terp-notify
+          - terp-api
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: terp-db
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# `scrape` owns the open internet: dispensaries, Firecrawl, R2, the LLM and the transitional ingest
+# host. All ports, IPv4 and IPv6.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-scrape-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-scrape
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: ::/0
+    # The in-cluster Firecrawl fallback (configmap FIRECRAWL_URL) is not internet traffic.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: firecrawl
+      ports:
+        - protocol: TCP
+          port: 3002
+---
+# `api` needs Turnstile, Google, Apple, Orbit, R2 and the Worker mail relay (plan §3), all over
+# HTTPS. Standard Kubernetes NetworkPolicy cannot match hostnames, so this permits HTTPS to any
+# destination; see the limitation recorded in docs/migration/workers-vpc-spike.md.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-api
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: ::/0
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# `notify` needs only the Worker mail relay (relay.terpturnpike.com). The hostname cannot be
+# expressed in standard NetworkPolicy, so this permits HTTPS to any destination; see the
+# limitation recorded in docs/migration/workers-vpc-spike.md.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-notify-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-notify
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: ::/0
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# `publish` writes R2 through the S3 API and purges cache through the Cloudflare REST API, both
+# over HTTPS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-publish-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-publish
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: ::/0
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# Outbound-only tunnel: DNS, QUIC/HTTP2 to the Cloudflare edge on 7844 (UDP for QUIC, TCP for
+# HTTP2), optional Cloudflare APIs on 443, and the API pods on 8080. Workers VPC requires QUIC
+# (protocol auto/quic) and egress UDP 7844.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-cloudflared-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-cloudflared
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: ::/0
+      ports:
+        - protocol: UDP
+          port: 7844
+        - protocol: TCP
+          port: 7844
+        - protocol: TCP
+          port: 443
+    - to:
+        - podSelector:
+            matchLabels:
+              app: terp-api
+      ports:
+        - protocol: TCP
+          port: 8080

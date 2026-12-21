@@ -1,0 +1,423 @@
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # Stalled: last check stops advancing while the target is up -> fires; resumes -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="terpturnpike/terp-scraper"}'
+        values: "1x120"
+      - series: 'terp_processor_interval_seconds{task="duplicate_review"}'
+        values: "180x120"
+      # checks every minute for 10 minutes (t=0..600s), then frozen at 600 until minute 80, then resumes
+      - series: 'terp_processor_last_check_timestamp_seconds{task="duplicate_review"}'
+        values: "0+60x10 600x70 4860+60x39"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: TerpProcessorStalled
+        exp_alerts: []
+      # stale since 10m; threshold 2*180+600 = 960s (26m); for 15m -> firing by 42m
+      - eval_time: 45m
+        alertname: TerpProcessorStalled
+        exp_alerts:
+          - exp_labels: { task: duplicate_review, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike duplicate_review has stopped checking its backlog"
+              description: "The metrics target is reachable but the duplicate_review task has not checked its backlog for more than two scheduled cycles plus 10 minutes. Its output is going stale. Look for a stuck loop or repeated errors in the scraper logs."
+      - eval_time: 85m
+        alertname: TerpProcessorStalled
+        exp_alerts: []
+
+  # Idle is not failure: pending 0, oldest 0 -> never fires. Growing aged backlog -> fires; cap hit excludes duplicate_review.
+  - interval: 1m
+    input_series:
+      - series: 'terp_processor_interval_seconds{task="image_qa"}'
+        values: "15x300"
+      - series: 'terp_processor_pending{task="image_qa"}'
+        values: "0x60 10+1x240"
+      - series: 'terp_processor_oldest_pending_seconds{task="image_qa"}'
+        values: "0x60 60+60x240"
+      - series: 'terp_processor_interval_seconds{task="duplicate_review"}'
+        values: "180x300"
+      - series: 'terp_processor_pending{task="duplicate_review"}'
+        values: "50x300"
+      - series: 'terp_processor_oldest_pending_seconds{task="duplicate_review"}'
+        values: "3600+60x300"
+      - series: "terp_llm_cap_hit"
+        values: "1x300"
+    alert_rule_test:
+      - eval_time: 59m
+        alertname: TerpProcessorBacklogAging
+        exp_alerts: []
+      - eval_time: 240m
+        alertname: TerpProcessorBacklogAging
+        exp_alerts:
+          - exp_labels: { task: image_qa, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike image_qa backlog is growing and older than two cycles"
+              description: "The oldest waiting image_qa item is older than two scheduled cycles and the backlog has not shrunk for two hours. Work is arriving faster than it drains, or the task is failing items. Check terp_processor_duration_seconds and CPU throttling on the Resources row. (A duplicate-review backlog while the LLM daily cap is hit is expected and excluded.)"
+
+  # Backlog drains -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'terp_processor_interval_seconds{task="image_qa"}'
+        values: "15x400"
+      - series: 'terp_processor_pending{task="image_qa"}'
+        values: "10+1x200 210-2x100 0x100"
+      - series: 'terp_processor_oldest_pending_seconds{task="image_qa"}'
+        values: "60+60x300 0x100"
+    alert_rule_test:
+      - eval_time: 190m
+        alertname: TerpProcessorBacklogAging
+        exp_alerts:
+          - exp_labels: { task: image_qa, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike image_qa backlog is growing and older than two cycles"
+              description: "The oldest waiting image_qa item is older than two scheduled cycles and the backlog has not shrunk for two hours. Work is arriving faster than it drains, or the task is failing items. Check terp_processor_duration_seconds and CPU throttling on the Resources row. (A duplicate-review backlog while the LLM daily cap is hit is expected and excluded.)"
+      - eval_time: 330m
+        alertname: TerpProcessorBacklogAging
+        exp_alerts: []
+
+  # Publication: sustained failures fire, a success recovers; an occasional failure among successes does not fire.
+  - interval: 1m
+    input_series:
+      - series: 'terp_publish_total{kind="matches", outcome="ok"}'
+        values: "0+1x30 30x90 31+1x60"
+      - series: 'terp_publish_total{kind="matches", outcome="error"}'
+        values: "0+0x10 1+0x20 1+1x90 91x60"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: TerpPublishFailing
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: TerpPublishFailing
+        exp_alerts:
+          - exp_labels: { kind: matches, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike matches publication keeps failing"
+              description: "Every matches publication has failed or been rejected for 30+ minutes (matches = POST /v1/matches; recommendations / search_index = R2 objects). The site keeps the previous valid generation; new derived data is not reaching it."
+      - eval_time: 150m
+        alertname: TerpPublishFailing
+        exp_alerts: []
+
+  # Missing target: the existing TerpScraperDown covers the processor (same pod).
+  - interval: 1m
+    input_series:
+      - series: 'up{job="terpturnpike/terp-scraper"}'
+        values: "1x10 0x20"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpScraperDown
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: TerpScraperDown
+        exp_alerts:
+          - exp_labels: { severity: critical, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike scraper is down"
+              description: 'Prometheus has not scraped the terp-scraper pod for 5 minutes. No store is refreshing; the site keeps serving its last data with an aging "Prices as of" stamp.'
+
+  # The derived processor alerts only while the Deployment requests a replica.
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="terpturnpike", deployment="terp-derived"}'
+        values: "0x5 1x20"
+      - series: 'up{job="terpturnpike/terp-derived"}'
+        values: "_x5 0x10 1x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TerpDerivedDown
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: TerpDerivedDown
+        exp_alerts:
+          - exp_labels:
+              { namespace: terpturnpike, deployment: terp-derived, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike derived processor metrics are missing"
+              description: "The derived processor is scheduled to run and Prometheus has no healthy scrape target. Check pod status, PodMonitor discovery and the monitoring NetworkPolicy."
+      - eval_time: 20m
+        alertname: TerpDerivedDown
+        exp_alerts: []
+
+  # CNPG: no healthy instance scrape -> critical; a healthy target returns -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="terpturnpike/terp-db", namespace="terpturnpike", pod="terp-db-1"}'
+        values: "1x10 0x20 1x10"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpDbDown
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TerpDbDown
+        exp_alerts:
+          - exp_labels: { severity: critical, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike Postgres has no reachable metrics target"
+              description: "Prometheus has had no healthy terp-db instance scrape for 5 minutes, or the terp-db PodMonitor is missing. The database has no monitored primary or standby; check the CNPG Cluster, its pods and the PodMonitor (job terpturnpike/terp-db)."
+      - eval_time: 35m
+        alertname: TerpDbDown
+        exp_alerts: []
+
+  # CNPG: one instance scrape target down while two remain -> warning; all three back -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="terpturnpike/terp-db", namespace="terpturnpike", pod="terp-db-1"}'
+        values: "1x10 0x20 1x10"
+      - series: 'up{job="terpturnpike/terp-db", namespace="terpturnpike", pod="terp-db-2"}'
+        values: "1x40"
+      - series: 'up{job="terpturnpike/terp-db", namespace="terpturnpike", pod="terp-db-3"}'
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpDbInstanceDown
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: TerpDbInstanceDown
+        exp_alerts:
+          - exp_labels:
+              { namespace: terpturnpike, job: terpturnpike/terp-db, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike Postgres is missing an instance scrape target"
+              description: "Fewer than three terp-db instances are reachable by Prometheus. The cluster expects one primary and two streaming standbys, so at least one instance is gone or unschedulable. Check the CNPG Cluster status, pods and node placement."
+      - eval_time: 35m
+        alertname: TerpDbInstanceDown
+        exp_alerts: []
+
+  # CNPG: standby replay lag above 60s sustained -> warning; lag returns low -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_pg_replication_lag{job="terpturnpike/terp-db", namespace="terpturnpike", pod="terp-db-2"}'
+        values: "0x5 120x20 0x15"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TerpDbReplicationLag
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: TerpDbReplicationLag
+        exp_alerts:
+          - exp_labels:
+              { namespace: terpturnpike, job: terpturnpike/terp-db, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike Postgres replication lag exceeds 60 seconds"
+              description: "A terp-db standby is replaying more than 60 seconds behind the primary. Reads served from the read-only service may be stale, and a failover would lose the unapplied gap. Check replication slots, WAL volume pressure, node I/O and the standby logs. The synchronous standby is required; if it is the lagging one, writes will block."
+      - eval_time: 35m
+        alertname: TerpDbReplicationLag
+        exp_alerts: []
+
+  # CNPG: primary loses one of two streaming standbys -> warning; two streaming replicas again -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_pg_replication_streaming_replicas{job="terpturnpike/terp-db", namespace="terpturnpike", pod="terp-db-1"}'
+        values: "2x10 1x20 2x10"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpDbRedundancyLost
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TerpDbRedundancyLost
+        exp_alerts:
+          - exp_labels:
+              { namespace: terpturnpike, job: terpturnpike/terp-db, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike Postgres has lost a streaming standby"
+              description: "The primary reports fewer than the two streaming replicas expected for the three-instance terp-db cluster. One node loss now leaves no spare copy, and losing the last standby stops writes under synchronous.dataDurability=required. Check CNPG Cluster status, replication slots and the missing pod."
+      - eval_time: 35m
+        alertname: TerpDbRedundancyLost
+        exp_alerts: []
+
+  # CNPG: WAL volume crosses 85% for 10m -> warning; drops back -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_collector_pg_wal{job="terpturnpike/terp-db", namespace="terpturnpike", pod="terp-db-1", value="size"}'
+        values: "0.5x10 0.9x20 0.5x20"
+      - series: 'cnpg_collector_pg_wal{job="terpturnpike/terp-db", namespace="terpturnpike", pod="terp-db-1", value="volume_size"}'
+        values: "1x50"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpDbWalUsageHigh
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: TerpDbWalUsageHigh
+        exp_alerts:
+          - exp_labels:
+              { namespace: terpturnpike, job: terpturnpike/terp-db, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike Postgres WAL volume is over 85% full"
+              description: "WAL on a terp-db instance is above 85% of its dedicated walStorage volume (cnpg_collector_pg_wal value=size / value=volume_size). A full WAL volume stops PostgreSQL; check replication slots, long transactions, WAL retention and the volume size before it reaches capacity."
+      - eval_time: 45m
+        alertname: TerpDbWalUsageHigh
+        exp_alerts: []
+
+  # CNPG: a terp-db PVC crosses 85% for 10m -> warning; drops back -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'kubelet_volume_stats_used_bytes{namespace="terpturnpike", persistentvolumeclaim="terp-db-1"}'
+        values: "50x10 90x20 50x20"
+      - series: 'kubelet_volume_stats_capacity_bytes{namespace="terpturnpike", persistentvolumeclaim="terp-db-1"}'
+        values: "100x50"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpDbStorageUsageHigh
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: TerpDbStorageUsageHigh
+        exp_alerts:
+          - exp_labels:
+              {
+                namespace: terpturnpike,
+                persistentvolumeclaim: terp-db-1,
+                severity: warning,
+                app: terpturnpike,
+              }
+            exp_annotations:
+              summary: "TerpTurnpike Postgres volume terp-db-1 is over 85% full"
+              description: "The terp-db volume terp-db-1 is above 85% of capacity. A full PGDATA or WAL volume stops writes and can take the instance down; expand the Longhorn volume or investigate table/WAL growth."
+      - eval_time: 45m
+        alertname: TerpDbStorageUsageHigh
+        exp_alerts: []
+
+  # CNPG: a postgres container restarts more than twice in an hour -> warning; no new restarts -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="terpturnpike", pod="terp-db-1", container="postgres"}'
+        values: "0x5 3x100"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TerpDbRestarting
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TerpDbRestarting
+        exp_alerts:
+          - exp_labels: { namespace: terpturnpike, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "A TerpTurnpike Postgres instance restarted more than twice in an hour"
+              description: "The postgres container of a terp-db instance restarted more than twice in the last hour. Check CNPG pod events and logs, OOM kills, liveness probes, node pressure and WAL/storage headroom."
+      - eval_time: 80m
+        alertname: TerpDbRestarting
+        exp_alerts: []
+
+  # k8up: a failed backup job increments the failure counter -> warning; the increment ages out -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'k8up_jobs_failed_counter{exported_namespace="terpturnpike", jobType="backup"}'
+        values: "0x10 1x50"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpBackupFailed
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TerpBackupFailed
+        exp_alerts:
+          - exp_labels: { namespace: terpturnpike, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "A TerpTurnpike nightly k8up backup failed"
+              description: "k8up recorded a failed backup job for terpturnpike in the last 30 minutes. The next successful nightly pg_dump is the only automatic recovery point; check the k8up backup pod logs, B2 credentials and the terp-db-dump PreBackupPod (pg_dump against terp-db-rw)."
+      - eval_time: 60m
+        alertname: TerpBackupFailed
+        exp_alerts: []
+
+  # k8up: success at t=1m, then no success for 26h -> critical; a new success at t=27h -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'k8up_jobs_successful_counter{exported_namespace="terpturnpike", jobType="backup"}'
+        values: "0 1x1619 2x100"
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: TerpBackupStale
+        exp_alerts: []
+      - eval_time: 1600m
+        alertname: TerpBackupStale
+        exp_alerts:
+          - exp_labels: { namespace: terpturnpike, severity: critical, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike has no successful backup in the last 26 hours"
+              description: "k8up has not completed a successful backup for terpturnpike in 26 hours. The backup Schedule runs daily at 02:30 UTC, so this exceeds the nightly-backup RPO deviation (up to ~26h) recorded in docs/migration/release.md; WAL is not archived continuously. Check the k8up operator, the terpturnpike-backup Schedule and its B2 credentials."
+      - eval_time: 1625m
+        alertname: TerpBackupStale
+        exp_alerts: []
+
+  # The derived last-success timestamp changes only when the k8up success counter increases.
+  - interval: 1m
+    input_series:
+      - series: 'k8up_jobs_successful_counter{exported_namespace="terpturnpike", jobType="backup"}'
+        values: "0x5 1x20"
+    promql_expr_test:
+      - expr: terpturnpike:k8up_backup_last_success_timestamp_seconds
+        eval_time: 4m
+        exp_samples: []
+      - expr: terpturnpike:k8up_backup_last_success_timestamp_seconds
+        eval_time: 6m
+        exp_samples:
+          - labels: 'terpturnpike:k8up_backup_last_success_timestamp_seconds{exported_namespace="terpturnpike", jobType="backup"}'
+            value: 360
+
+  # k8up: absent before the first series (30m for) -> warning; series appears -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'k8up_jobs_successful_counter{exported_namespace="terpturnpike", jobType="backup"}'
+        values: "_x40 1x20"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TerpBackupMetricsMissing
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: TerpBackupMetricsMissing
+        exp_alerts:
+          - exp_labels: { severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "k8up backup metrics for TerpTurnpike are missing"
+              description: "Prometheus has had no k8up successful-backup series for terpturnpike for 30 minutes. The k8up operator, its ServiceMonitor or the terpturnpike-backup Schedule is missing or broken, so backup success cannot be observed and nightly pg_dump may not be running."
+      - eval_time: 55m
+        alertname: TerpBackupMetricsMissing
+        exp_alerts: []
+
+  # cloudflared: both replicas lose their metrics scrape -> critical; scrape returns -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="terpturnpike/terp-cloudflared", namespace="terpturnpike", pod="terp-cloudflared-abc"}'
+        values: "1x10 0x20 1x10"
+      - series: 'up{job="terpturnpike/terp-cloudflared", namespace="terpturnpike", pod="terp-cloudflared-def"}'
+        values: "1x10 0x20 1x10"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpCloudflaredDown
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TerpCloudflaredDown
+        exp_alerts:
+          - exp_labels: { severity: critical, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike cloudflared metrics target is down"
+              description: "Prometheus has had no healthy scrape of the terp-cloudflared replicas for 5 minutes. The Worker's API path and the Cloudflare tunnel have no connector; check the Deployment, the PodMonitor (job terpturnpike/terp-cloudflared) and the tunnel token secret."
+      - eval_time: 35m
+        alertname: TerpCloudflaredDown
+        exp_alerts: []
+
+  # cloudflared: metrics up but both connectors report zero HA connections -> critical; reconnect -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'cloudflared_tunnel_ha_connections{job="terpturnpike/terp-cloudflared", namespace="terpturnpike", pod="terp-cloudflared-abc"}'
+        values: "4x10 0x20 4x10"
+      - series: 'cloudflared_tunnel_ha_connections{job="terpturnpike/terp-cloudflared", namespace="terpturnpike", pod="terp-cloudflared-def"}'
+        values: "4x10 0x20 4x10"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpCloudflaredNoConnections
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TerpCloudflaredNoConnections
+        exp_alerts:
+          - exp_labels:
+              {
+                namespace: terpturnpike,
+                job: terpturnpike/terp-cloudflared,
+                severity: critical,
+                app: terpturnpike,
+              }
+            exp_annotations:
+              summary: "TerpTurnpike cloudflared has no tunnel connections"
+              description: "Both cloudflared replicas are reachable to Prometheus but report zero active HA connections to Cloudflare. The tunnel is down even though the metrics endpoint answers; check the tunnel token, cloudflared logs and Cloudflare status. Reads/writes through the Worker VPC path are unavailable."
+      - eval_time: 35m
+        alertname: TerpCloudflaredNoConnections
+        exp_alerts: []

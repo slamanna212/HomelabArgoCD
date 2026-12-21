@@ -6,6 +6,27 @@
 # Lives in `monitoring` (like astra / degoog) because the `manifests` Application syncs it, and that
 # Application does not create the terpturnpike namespace: on the first sync the namespace may not
 # exist yet. Alerts still carry namespace="terpturnpike" from the scraped series.
+#
+# Phase 1 platform alerts (KUBERNETES_MIGRATION_PLAN §10/§11): CloudNativePG `terp-db` (3
+# instances, owned PodMonitor `terp-db`), the terpturnpike cloudflared tunnel (manual PodMonitor)
+# and k8up nightly backups (Schedule `terpturnpike-backup`).
+#
+# Job labels: Prometheus Operator defaults to <namespace>/<PodMonitor name>. CNPG's owned PodMonitor
+# is `terp-db` in namespace `terpturnpike` (the deprecated operator-managed enablePodMonitor is not
+# used), so these rules assume `job="terpturnpike/terp-db"`; cloudflared's PodMonitor is
+# `terp-cloudflared`, so its job is `terpturnpike/terp-cloudflared`. If either PodMonitor is renamed
+# or replaced, update the filters here. The `cnpg_pg_*` metrics do not carry the `cluster` label
+# (only `cnpg_collector_*` metrics such as `cnpg_collector_up` do), so queries filter by
+# job/namespace instead.
+#
+# k8up backup RPO deviation: the owner chose a nightly `pg_dump` to B2 through one k8up
+# PreBackupPod (terp-db-dump) instead of continuous WAL archival/Barman; the decision is recorded
+# in docs/migration/release.md. The
+# `terpturnpike-backup` Schedule runs daily at 02:30 UTC, so the data-loss window is up to ~26h,
+# not the plan §4 <=5-minute RPO. TerpBackupStale therefore uses a 26h window; do not lower it to a
+# WAL-style 5-minute threshold. k8up's native metric label is `namespace`; the scrape target also
+# has namespace=k8up, so Prometheus renames the metric label to `exported_namespace` (the existing
+# k8up dashboard queries `exported_namespace`). `jobType` is k8up's backup/check/prune label.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -236,3 +257,173 @@ spec:
           annotations:
             summary: "TerpTurnpike derived processor metrics are missing"
             description: "The derived processor is scheduled to run and Prometheus has no healthy scrape target. Check pod status, PodMonitor discovery and the monitoring NetworkPolicy."
+
+    # Three-instance CloudNativePG cluster `terp-db`. PodMonitor `terp-db` scrapes the
+    # instance exporter on port 9187 as job terpturnpike/terp-db.
+    - name: terpturnpike-database
+      rules:
+        - alert: TerpDbDown
+          expr: absent(up{job="terpturnpike/terp-db"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike Postgres has no reachable metrics target"
+            description: "Prometheus has had no healthy terp-db instance scrape for 5 minutes, or the terp-db PodMonitor is missing. The database has no monitored primary or standby; check the CNPG Cluster, its pods and the PodMonitor (job terpturnpike/terp-db)."
+
+        - alert: TerpDbInstanceDown
+          expr: count by (namespace, job) (up{job="terpturnpike/terp-db"} == 1) < 3
+          for: 10m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike Postgres is missing an instance scrape target"
+            description: "Fewer than three terp-db instances are reachable by Prometheus. The cluster expects one primary and two streaming standbys, so at least one instance is gone or unschedulable. Check the CNPG Cluster status, pods and node placement."
+
+        - alert: TerpDbReplicationLag
+          expr: max by (namespace, job) (cnpg_pg_replication_lag{job="terpturnpike/terp-db"}) > 60
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike Postgres replication lag exceeds 60 seconds"
+            description: "A terp-db standby is replaying more than 60 seconds behind the primary. Reads served from the read-only service may be stale, and a failover would lose the unapplied gap. Check replication slots, WAL volume pressure, node I/O and the standby logs. The synchronous standby is required; if it is the lagging one, writes will block."
+
+        - alert: TerpDbRedundancyLost
+          expr: max by (namespace, job) (cnpg_pg_replication_streaming_replicas{job="terpturnpike/terp-db"}) < 2
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike Postgres has lost a streaming standby"
+            description: "The primary reports fewer than the two streaming replicas expected for the three-instance terp-db cluster. One node loss now leaves no spare copy, and losing the last standby stops writes under synchronous.dataDurability=required. Check CNPG Cluster status, replication slots and the missing pod."
+
+        - alert: TerpDbWalUsageHigh
+          expr: |
+            max by (namespace, job) (
+              cnpg_collector_pg_wal{job="terpturnpike/terp-db", value="size"}
+              /
+              ignoring(value) cnpg_collector_pg_wal{job="terpturnpike/terp-db", value="volume_size"}
+            ) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike Postgres WAL volume is over 85% full"
+            description: "WAL on a terp-db instance is above 85% of its dedicated walStorage volume (cnpg_collector_pg_wal value=size / value=volume_size). A full WAL volume stops PostgreSQL; check replication slots, long transactions, WAL retention and the volume size before it reaches capacity."
+
+        - alert: TerpDbStorageUsageHigh
+          expr: |
+            max by (namespace, persistentvolumeclaim) (
+              kubelet_volume_stats_used_bytes{namespace="terpturnpike", persistentvolumeclaim=~"terp-db-.+"}
+              /
+              kubelet_volume_stats_capacity_bytes{namespace="terpturnpike", persistentvolumeclaim=~"terp-db-.+"}
+            ) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike Postgres volume {{ $labels.persistentvolumeclaim }} is over 85% full"
+            description: "The terp-db volume {{ $labels.persistentvolumeclaim }} is above 85% of capacity. A full PGDATA or WAL volume stops writes and can take the instance down; expand the Longhorn volume or investigate table/WAL growth."
+
+        - alert: TerpDbRestarting
+          expr: max by (namespace) (increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", pod=~"terp-db-[0-9]+", container="postgres"}[1h])) > 2
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "A TerpTurnpike Postgres instance restarted more than twice in an hour"
+            description: "The postgres container of a terp-db instance restarted more than twice in the last hour. Check CNPG pod events and logs, OOM kills, liveness probes, node pressure and WAL/storage headroom."
+
+    - name: terpturnpike-backups
+      rules:
+        - alert: TerpBackupFailed
+          expr: |
+            sum by (namespace) (
+              label_replace(
+                increase(k8up_jobs_failed_counter{exported_namespace="terpturnpike", jobType="backup"}[30m]),
+                "namespace", "$1", "exported_namespace", "(.*)"
+              )
+            ) > 0
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "A TerpTurnpike nightly k8up backup failed"
+            description: "k8up recorded a failed backup job for terpturnpike in the last 30 minutes. The next successful nightly pg_dump is the only automatic recovery point; check the k8up backup pod logs, B2 credentials and the terp-db-dump PreBackupPod (pg_dump against terp-db-rw)."
+
+        - alert: TerpBackupStale
+          expr: |
+            sum by (namespace) (
+              label_replace(
+                increase(k8up_jobs_successful_counter{exported_namespace="terpturnpike", jobType="backup"}[26h]),
+                "namespace", "$1", "exported_namespace", "(.*)"
+              )
+            ) == 0
+          for: 15m
+          labels:
+            severity: critical
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike has no successful backup in the last 26 hours"
+            description: "k8up has not completed a successful backup for terpturnpike in 26 hours. The backup Schedule runs daily at 02:30 UTC, so this exceeds the nightly-backup RPO deviation (up to ~26h) recorded in docs/migration/release.md; WAL is not archived continuously. Check the k8up operator, the terpturnpike-backup Schedule and its B2 credentials."
+
+        - alert: TerpBackupMetricsMissing
+          expr: absent(sum by (jobType) (k8up_jobs_successful_counter{exported_namespace="terpturnpike", jobType="backup"}))
+          for: 30m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "k8up backup metrics for TerpTurnpike are missing"
+            description: "Prometheus has had no k8up successful-backup series for terpturnpike for 30 minutes. The k8up operator, its ServiceMonitor or the terpturnpike-backup Schedule is missing or broken, so backup success cannot be observed and nightly pg_dump may not be running."
+
+        # k8up 4.10.1 has no last-success timestamp metric. Derive one from increases in the
+        # successful-backup counter for the dashboard's last-success age panel. The offset
+        # comparison ignores counter resets; the 48h lookback is enough because TerpBackupStale
+        # fires at 26h. This recording rule is not an alert input.
+        - record: terpturnpike:k8up_backup_last_success_timestamp_seconds
+          expr: |
+            max_over_time(
+              (
+                timestamp(k8up_jobs_successful_counter{exported_namespace="terpturnpike", jobType="backup"})
+                and on (exported_namespace, jobType)
+                (
+                  k8up_jobs_successful_counter{exported_namespace="terpturnpike", jobType="backup"}
+                  >
+                  (k8up_jobs_successful_counter{exported_namespace="terpturnpike", jobType="backup"} offset 2m)
+                )
+              )[48h:1m]
+            )
+
+    # Two-replica cloudflared connector for the Worker VPC path. The metrics endpoint is port 2000
+    # and the manual PodMonitor `terp-cloudflared` produces job terpturnpike/terp-cloudflared.
+    - name: terpturnpike-tunnel
+      rules:
+        - alert: TerpCloudflaredDown
+          expr: absent(up{job="terpturnpike/terp-cloudflared"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike cloudflared metrics target is down"
+            description: "Prometheus has had no healthy scrape of the terp-cloudflared replicas for 5 minutes. The Worker's API path and the Cloudflare tunnel have no connector; check the Deployment, the PodMonitor (job terpturnpike/terp-cloudflared) and the tunnel token secret."
+
+        - alert: TerpCloudflaredNoConnections
+          expr: sum by (namespace, job) (cloudflared_tunnel_ha_connections{job="terpturnpike/terp-cloudflared"}) == 0
+          for: 5m
+          labels:
+            severity: critical
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike cloudflared has no tunnel connections"
+            description: "Both cloudflared replicas are reachable to Prometheus but report zero active HA connections to Cloudflare. The tunnel is down even though the metrics endpoint answers; check the tunnel token, cloudflared logs and Cloudflare status. Reads/writes through the Worker VPC path are unavailable."

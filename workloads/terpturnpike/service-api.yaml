@@ -1,0 +1,19 @@
+# Target of the Workers VPC Service `terpturnpike-api`. Only the tunnel reaches this Service: no
+# Ingress, LoadBalancer or NodePort. The API Deployment lands with the API role and must label its
+# pods `app: terp-api`.
+apiVersion: v1
+kind: Service
+metadata:
+  name: terp-api
+  namespace: terpturnpike
+  labels:
+    app: terp-api
+spec:
+  type: ClusterIP
+  selector:
+    app: terp-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP

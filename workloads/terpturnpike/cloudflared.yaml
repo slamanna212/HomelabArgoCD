@@ -1,0 +1,102 @@
+# Live API ingress for the Workers VPC Service `API`: Worker -> `terpturnpike` tunnel -> this
+# connector -> terp-api:8080. The tunnel is outbound-only; it has no public hostname and the API
+# has no Ingress, LoadBalancer or NodePort (KUBERNETES_MIGRATION_PLAN §8). Two replicas on
+# different nodes keep the tunnel up through a node loss.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: terp-cloudflared
+  namespace: terpturnpike
+  labels:
+    app: terp-cloudflared
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: terp-cloudflared
+  template:
+    metadata:
+      labels:
+        app: terp-cloudflared
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        # The official image is distroless and runs as the nonroot user 65532.
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: terp-cloudflared
+      containers:
+        - name: cloudflared
+          # Pinned to the 2026-12-17 release; cloudflared does not autoupdate here.
+          image: cloudflare/cloudflared:2026.12.2
+          imagePullPolicy: IfNotPresent
+          # TUNNEL_TOKEN is the Key Vault secret terp-tunnel-token (ExternalSecret below).
+          args:
+            - tunnel
+            - --no-autoupdate
+            - --metrics
+            - 0.0.0.0:2000
+            - run
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: terp-cloudflared-token
+                  key: token
+          ports:
+            - name: metrics
+              containerPort: 2000
+              protocol: TCP
+          # /ready returns 200 only while at least one edge connection is registered.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Liveness checks the metrics HTTP server, not edge connectivity: a Cloudflare outage
+          # must not restart-loop the connector.
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

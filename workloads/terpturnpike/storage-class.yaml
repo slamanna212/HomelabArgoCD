@@ -1,0 +1,21 @@
+# Dedicated single-replica Longhorn class for the CNPG PostgreSQL cluster (terp-db), managed by
+# the terpturnpike Argo CD Application together with the Cluster.
+#
+# CNPG already replicates the database across three instances, so Longhorn must not replicate
+# each PGDATA/WAL volume on top of that: 3 instances x 3 Longhorn replicas would store nine
+# copies and multiply WAL write latency. numberOfReplicas "1" with dataLocality "strict-local"
+# keeps each volume local to the node running its instance.
+#
+# No diskSelector: the NVMe/SATA disk tags are not verified here and the existing `longhorn`
+# class has none. WaitForFirstConsumer delays provisioning until the consuming CNPG pod is
+# scheduled, so the strict-local volume follows the pod's node.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-single-local
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  numberOfReplicas: "1"
+  dataLocality: "strict-local"
