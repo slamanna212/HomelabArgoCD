@@ -5621,134 +5621,6 @@ data:
           ]
         },
         {
-          "id": 110,
-          "type": "stat",
-          "title": "Cloudflared connectors up",
-          "description": "Reachable terp-cloudflared scrape targets (up == 1). Expected 2 replicas.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 12,
-            "x": 0,
-            "y": 260
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 1
-                  },
-                  {
-                    "color": "green",
-                    "value": 2
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "count(up{job=\"terpturnpike/terp-cloudflared\"} == 1)",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 111,
-          "type": "stat",
-          "title": "Tunnel HA connections",
-          "description": "Active Cloudflare edge connections reported by cloudflared_tunnel_ha_connections. Zero means the tunnel is disconnected even though /metrics answers.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 12,
-            "x": 12,
-            "y": 260
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "green",
-                    "value": 1
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(cloudflared_tunnel_ha_connections{job=\"terpturnpike/terp-cloudflared\"})",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
           "id": 112,
           "type": "stat",
           "title": "DB restarts (24h)",
@@ -5827,7 +5699,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 264
+            "y": 260
           },
           "fieldConfig": {
             "defaults": {
@@ -5883,7 +5755,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 264
+            "y": 260
           },
           "fieldConfig": {
             "defaults": {
@@ -5928,62 +5800,6 @@ data:
               "refId": "B",
               "expr": "sum(increase(k8up_jobs_failed_counter{exported_namespace=\"terpturnpike\", jobType=\"backup\"}[1h]))",
               "legendFormat": "failed",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 117,
-          "type": "timeseries",
-          "title": "Cloudflared HA connections by pod",
-          "description": "Active Cloudflare edge connections per terp-cloudflared replica. Each healthy connector normally holds several HA connections.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 272
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (pod) (cloudflared_tunnel_ha_connections{job=\"terpturnpike/terp-cloudflared\"})",
-              "legendFormat": "{{pod}}",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"

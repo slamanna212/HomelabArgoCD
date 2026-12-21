@@ -8,14 +8,13 @@
 # exist yet. Alerts still carry namespace="terpturnpike" from the scraped series.
 #
 # Phase 1 platform alerts (KUBERNETES_MIGRATION_PLAN §10/§11): CloudNativePG `terpturnpike-db` (one
-# instance, owned PodMonitor `terpturnpike-db`), the terpturnpike cloudflared tunnel (manual PodMonitor)
-# and k8up nightly backups (Schedule `terpturnpike-backup`).
+# instance, owned PodMonitor `terpturnpike-db`) and
+# k8up nightly backups (Schedule `terpturnpike-backup`).
 #
 # Job labels: Prometheus Operator defaults to <namespace>/<PodMonitor name>. CNPG's owned PodMonitor
 # is `terpturnpike-db` in namespace `terpturnpike` (the deprecated operator-managed enablePodMonitor is not
-# used), so these rules assume `job="terpturnpike/terpturnpike-db"`; cloudflared's PodMonitor is
-# `terp-cloudflared`, so its job is `terpturnpike/terp-cloudflared`. If either PodMonitor is renamed
-# or replaced, update the filters here. The `cnpg_pg_*` metrics do not carry the `cluster` label
+# used), so these rules assume `job="terpturnpike/terpturnpike-db"`. If the PodMonitor is
+# renamed, update the filters here. The `cnpg_pg_*` metrics do not carry the `cluster` label
 # (only `cnpg_collector_*` metrics such as `cnpg_collector_up` do), so queries filter by
 # job/namespace instead.
 #
@@ -359,26 +358,3 @@ spec:
               )[48h:1m]
             )
 
-    # Two-replica cloudflared connector for the Worker VPC path. The metrics endpoint is port 2000
-    # and the manual PodMonitor `terp-cloudflared` produces job terpturnpike/terp-cloudflared.
-    - name: terpturnpike-tunnel
-      rules:
-        - alert: TerpCloudflaredDown
-          expr: absent(up{job="terpturnpike/terp-cloudflared"} == 1)
-          for: 5m
-          labels:
-            severity: critical
-            app: terpturnpike
-          annotations:
-            summary: "TerpTurnpike cloudflared metrics target is down"
-            description: "Prometheus has had no healthy scrape of the terp-cloudflared replicas for 5 minutes. The Worker's API path and the Cloudflare tunnel have no connector; check the Deployment, the PodMonitor (job terpturnpike/terp-cloudflared) and the tunnel token secret."
-
-        - alert: TerpCloudflaredNoConnections
-          expr: sum by (namespace, job) (cloudflared_tunnel_ha_connections{job="terpturnpike/terp-cloudflared"}) == 0
-          for: 5m
-          labels:
-            severity: critical
-            app: terpturnpike
-          annotations:
-            summary: "TerpTurnpike cloudflared has no tunnel connections"
-            description: "Both cloudflared replicas are reachable to Prometheus but report zero active HA connections to Cloudflare. The tunnel is down even though the metrics endpoint answers; check the tunnel token, cloudflared logs and Cloudflare status. Reads/writes through the Worker VPC path are unavailable."

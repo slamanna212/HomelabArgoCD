@@ -10,14 +10,11 @@ resources:
   - configmap.yaml
   - pvc.yaml
   - external-secrets.yaml
-  - external-secret-api.yaml
-  - external-secret-mail-relay.yaml
-  - external-secret-cloudflared.yaml
+  # external-secret-api.yaml and external-secret-mail-relay.yaml are added with the api and notify
+  # Deployments, once their Key Vault entries exist.
   - k8up-backup.yaml
   - cnpg-cluster.yaml
-  # Added with the first runtime image that has the final schema: applied migrations are immutable.
-  # - migrate-job.yaml
-  - cloudflared.yaml
+  - migrate-job.yaml
   - deployment.yaml
   - derived-processor.yaml
   - cronjob-refresh-keys.yaml
@@ -25,7 +22,6 @@ resources:
   - networkpolicy.yaml
   - podmonitor.yaml
   - podmonitor-cnpg.yaml
-  - podmonitor-cloudflared.yaml
 images:
   - name: ghcr.io/slamanna212/terpturnpike-runtime
     newTag: sha-4fd50d2cc19d

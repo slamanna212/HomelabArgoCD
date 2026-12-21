@@ -70,30 +70,7 @@ spec:
         - protocol: TCP
           port: metrics
 ---
-# cloudflared publishes its own metrics on 2000 (PodMonitor terp-cloudflared).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-prometheus-cloudflared
-  namespace: terpturnpike
-spec:
-  podSelector:
-    matchLabels:
-      app: terp-cloudflared
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: monitoring
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: prometheus
-      ports:
-        - protocol: TCP
-          port: 2000
----
-# The Workers VPC Service reaches the API only through this connector.
+# The Workers VPC Service reaches the API through the shared cluster tunnel (namespace cloudflared).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -106,9 +83,9 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector:
+        - namespaceSelector:
             matchLabels:
-              app: terp-cloudflared
+              kubernetes.io/metadata.name: cloudflared
       ports:
         - protocol: TCP
           port: 8080
@@ -347,46 +324,3 @@ spec:
       ports:
         - protocol: TCP
           port: 443
----
-# Outbound-only tunnel: DNS, QUIC/HTTP2 to the Cloudflare edge on 7844 (UDP for QUIC, TCP for
-# HTTP2), optional Cloudflare APIs on 443, and the API pods on 8080. Workers VPC requires QUIC
-# (protocol auto/quic) and egress UDP 7844.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-cloudflared-egress
-  namespace: terpturnpike
-spec:
-  podSelector:
-    matchLabels:
-      app: terp-cloudflared
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-        - ipBlock:
-            cidr: ::/0
-      ports:
-        - protocol: UDP
-          port: 7844
-        - protocol: TCP
-          port: 7844
-        - protocol: TCP
-          port: 443
-    - to:
-        - podSelector:
-            matchLabels:
-              app: terp-api
-      ports:
-        - protocol: TCP
-          port: 8080
