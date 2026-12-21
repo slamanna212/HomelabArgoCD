@@ -49,7 +49,7 @@ spec:
             - name: terp-ghcr-pull
           containers:
             - name: refresh-keys
-              image: ghcr.io/slamanna212/terpturnpike-scraper:sha-ee05ec8dd8a5
+              image: ghcr.io/slamanna212/terpturnpike-scraper:sha-6a66c80eefba
               imagePullPolicy: IfNotPresent
               args: ["dist/refresh-keys.js"]
               env:

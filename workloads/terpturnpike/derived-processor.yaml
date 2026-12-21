@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: derived
-          image: ghcr.io/slamanna212/terpturnpike-scraper:sha-ee05ec8dd8a5
+          image: ghcr.io/slamanna212/terpturnpike-scraper:sha-6a66c80eefba
           args: ["dist/derived.js"]
           env:
             - name: DERIVED_URL
