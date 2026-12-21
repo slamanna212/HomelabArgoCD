@@ -6,8 +6,10 @@ metadata:
   name: terp-scraper-config
   namespace: terpturnpike
 data:
-  # The terpturnpike-backend Worker (apps/backend), not the site.
-  INGEST_URL: "https://ingest.terpturnpike.com"
+  # Public site origin used by render, API, publish and notify links.
+  SITE_URL: "https://terpturnpike.com"
+  # Thin Worker relay endpoint (Phase 5; the token is in each role's Secret).
+  MAIL_RELAY_URL: "https://relay.terpturnpike.com/send"
   # Admin dictionary sync and learned brand aliases (packages/core/src/dictionaries.ts).
   DICTIONARY_REFRESH_MIN: "10"
   ALIAS_LEARN_HOURS: "6"
@@ -23,9 +25,28 @@ data:
   LLM_MODEL: "deepseek-flash"
   LLM_DAILY_CAP: "500"
   # Platforms fetched through impit with a real Chrome TLS/HTTP2 fingerprint (apps/scraper/src/browser-fetch.ts).
-  # Jane's search API and dutchie.com are behind Cloudflare, which blocks Node's own fetch fingerprint
+  # Jane's search API and api.dutchie.com are behind Cloudflare, which blocks Node's own fetch fingerprint
   # with a 403 even from the home IP. Comma-separated platforms; empty = every platform uses Node's fetch.
   BROWSER_TLS_PLATFORMS: "jane,dutchie"
+  # The TLS/HTTP2 handshake impit wears. Bumping it is the first move when Cloudflare starts challenging
+  # impit again; `curl` and `firecrawl` behind it are the fallbacks.
+  BROWSER_TLS_PROFILE: "chrome157"
+  # Transport ladder per platform (apps/scraper/src/transports.ts), most-preferred first:
+  #   browser = impit, firecrawl = the in-cluster Firecrawl (a real browser; GET only, so it serves the
+  #   Algolia GET form on jane but not dutchie's POST bodies), curl = the system curl.
+  # A Cloudflare block walks one rung down for that request; the rung that worked is pinned per host for
+  # TRANSPORT_PREFERENCE_MIN. Only blocks walk the ladder — 429/5xx/network errors stay on the rung.
+  TRANSPORT_LADDER: "jane=browser,firecrawl,curl;dutchie=browser,curl"
+  # In-cluster Firecrawl (already deployed in the cluster; fired only when a rung above it is blocked).
+  FIRECRAWL_URL: "http://firecrawl-api.firecrawl.svc.cluster.local:3002"
+  # Circuit breaker: open after N failed refreshes for BREAKER_OPEN_MIN, doubling to BREAKER_MAX_OPEN_MIN
+  # while it keeps failing. While open, one canary store probes every BREAKER_PROBE_SEC so a recovery is
+  # noticed in minutes instead of after the whole pause; a longer server retry-after wins.
+  BREAKER_PROBE_SEC: "300"
+  BREAKER_MAX_OPEN_MIN: "60"
+  # Registry self-check: every store's own storefront is re-read this often and checked for the store it
+  # should describe (dead endpoints and migrated ids show up here before they show up as empty menus).
+  REGISTRY_CHECK_HOURS: "6"
   # P1a: unchanged complete refreshes send a heartbeat instead of the full diff.
   INGEST_HEARTBEAT: "on"
   # P1b: image scoring runs off the refresh path; duplicate proposals go to the existing review queue.

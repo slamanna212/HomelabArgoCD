@@ -54,11 +54,12 @@ spec:
               value: /data
             - name: METRICS_PORT
               value: "9464"
-            - name: INGEST_TOKEN
+            # Direct PostgreSQL handoff (plan §6); the old HTTP ingest credential is retired.
+            - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: terp-scraper-secrets
-                  key: ingest-token
+                  name: terpturnpike-db-app
+                  key: uri
             - name: R2_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:

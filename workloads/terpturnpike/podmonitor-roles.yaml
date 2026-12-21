@@ -1,0 +1,31 @@
+# Metrics for the stateless runtime roles. The scrape PodMonitor remains in podmonitor.yaml.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: terp-runtime-roles
+  namespace: terpturnpike
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - terp-schedule
+          - terp-ingest
+          - terp-labs
+          - terp-rank
+          - terp-search
+          - terp-render
+          - terp-publish
+          - terp-notify
+          - terp-api
+  namespaceSelector:
+    matchNames:
+      - terpturnpike
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

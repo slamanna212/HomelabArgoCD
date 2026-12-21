@@ -2,26 +2,30 @@
 # so Argo CD uses this kustomization instead of discovering every YAML file automatically.
 #
 # The runtime image is pinned in one place below; the workload manifests use the same image name.
-# Bump this tag after .github/workflows/scraper-image.yml pushes a new runtime image. See README.md.
+# Bump this tag after .github/workflows/scraper-image.yml pushes a runtime image that implements the
+# new roles. Until then, do not copy the role Deployments to HomelabArgoCD: the old image only
+# implements `scrape` and the new role pods would fail validation/startup. See README.md.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
   - configmap.yaml
   - pvc.yaml
+  - pvc-derived.yaml
   - external-secrets.yaml
-  # external-secret-api.yaml and external-secret-mail-relay.yaml are added with the api and notify
-  # Deployments, once their Key Vault entries exist.
+  - external-secret-api.yaml
+  - external-secret-mail-relay.yaml
+  - external-secret-publish.yaml
   - k8up-backup.yaml
   - cnpg-cluster.yaml
   - migrate-job.yaml
   - deployment.yaml
-  - derived-processor.yaml
-  - cronjob-refresh-keys.yaml
+  - runtime-roles.yaml
   - service-api.yaml
   - networkpolicy.yaml
   - podmonitor.yaml
+  - podmonitor-roles.yaml
   - podmonitor-cnpg.yaml
 images:
   - name: ghcr.io/slamanna212/terpturnpike-runtime
-    newTag: sha-4fd50d2cc19d
+    newTag: sha-170bf9e31bf6

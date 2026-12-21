@@ -31,9 +31,8 @@ spec:
         - protocol: TCP
           port: 9464
 ---
-# Every existing and future role (app: terp-<role>, plus the transitional terp-scraper/terp-derived
-# names) exposes Prometheus metrics on a port named `metrics`. This generic allow covers new role
-# PodMonitors; the existing scraper and derived policies above/in derived-processor.yaml stay as-is.
+# Every role (app: terp-<role>) exposes Prometheus metrics on a port named `metrics`. This generic
+# allow covers the role PodMonitors; the existing scraper policy above stays as-is.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -46,7 +45,6 @@ spec:
         operator: In
         values:
           - terp-scraper
-          - terp-derived
           - terp-schedule
           - terp-scrape
           - terp-ingest
@@ -138,7 +136,7 @@ spec:
           port: 9187
 ---
 # Egress denial is scoped to future runtime role pods (app: terp-<role>), not the whole namespace.
-# The deployed terp-scraper and terp-derived pods, k8up Job pods and CNPG instance pods do not
+# The deployed terp-scraper pod, k8up Job pods and CNPG instance pods do not
 # carry these labels and keep their existing egress (scrape internet, k8up B2, CNPG replication
 # and backup) until they are migrated explicitly.
 apiVersion: networking.k8s.io/v1
@@ -324,3 +322,32 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+---
+# `schedule` refreshes platform keys on its own timer. Key refresh uses the same dispenser
+# endpoints as scrape, and may fall back to the in-cluster Firecrawl instance.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-schedule-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-schedule
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: ::/0
+      ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: firecrawl
+      ports:
+        - protocol: TCP
+          port: 3002

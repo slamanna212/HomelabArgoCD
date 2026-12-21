@@ -4617,7 +4617,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|derived\"}[15m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|derived\"}[15m]))",
+              "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\"}[15m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\"}[15m]))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -4682,7 +4682,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|derived\"}) / max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|derived\", resource=\"memory\"})",
+              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\"}) / max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\", resource=\"memory\"})",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -4743,7 +4743,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|derived\"}[24h]))",
+              "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\"}[24h]))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -4937,7 +4937,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|derived\"})",
+              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\"})",
               "legendFormat": "working set",
               "datasource": {
                 "type": "prometheus",
@@ -4946,7 +4946,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|derived\", resource=\"memory\"})",
+              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\", resource=\"memory\"})",
               "legendFormat": "limit",
               "datasource": {
                 "type": "prometheus",
@@ -5002,7 +5002,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"terpturnpike\", container=~\"scraper|derived\"}[5m]))",
+              "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\"}[5m]))",
               "legendFormat": "cores used",
               "datasource": {
                 "type": "prometheus",
@@ -5011,7 +5011,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|derived\", resource=\"cpu\"})",
+              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\", resource=\"cpu\"})",
               "legendFormat": "limit",
               "datasource": {
                 "type": "prometheus",
@@ -5020,7 +5020,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|derived\"}[5m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|derived\"}[5m]))",
+              "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\"}[5m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\"}[5m]))",
               "legendFormat": "throttled share",
               "datasource": {
                 "type": "prometheus",
@@ -5271,7 +5271,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|derived\"}[1h]))",
+              "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api\"}[1h]))",
               "legendFormat": "restarts/h",
               "datasource": {
                 "type": "prometheus",

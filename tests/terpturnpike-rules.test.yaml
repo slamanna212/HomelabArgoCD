@@ -94,7 +94,7 @@ tests:
           - exp_labels: { kind: matches, severity: warning, app: terpturnpike }
             exp_annotations:
               summary: "TerpTurnpike matches publication keeps failing"
-              description: "Every matches publication has failed or been rejected for 30+ minutes (matches = POST /v1/matches; recommendations / search_index = R2 objects). The site keeps the previous valid generation; new derived data is not reaching it."
+              description: "Every matches publication has failed or been rejected for 30+ minutes (matches = ingest matches; recommendations / search = R2 objects). The site keeps the previous valid generation; new derived data is not reaching it."
       - eval_time: 150m
         alertname: TerpPublishFailing
         exp_alerts: []
@@ -116,27 +116,27 @@ tests:
               summary: "TerpTurnpike scraper is down"
               description: 'Prometheus has not scraped the terp-scraper pod for 5 minutes. No store is refreshing; the site keeps serving its last data with an aging "Prices as of" stamp.'
 
-  # The derived processor alerts only while the Deployment requests a replica.
+  # A stateless runtime role alerts only while its Deployment requests a replica.
   - interval: 1m
     input_series:
-      - series: 'kube_deployment_spec_replicas{namespace="terpturnpike", deployment="terp-derived"}'
+      - series: 'kube_deployment_spec_replicas{namespace="terpturnpike", deployment="terp-rank"}'
         values: "0x5 1x20"
-      - series: 'up{job="terpturnpike/terp-derived"}'
-        values: "_x5 0x10 1x10"
+      - series: 'kube_deployment_status_replicas_available{namespace="terpturnpike", deployment="terp-rank"}'
+        values: "0x15 1x10"
     alert_rule_test:
       - eval_time: 5m
-        alertname: TerpDerivedDown
+        alertname: TerpRuntimeRoleDown
         exp_alerts: []
       - eval_time: 12m
-        alertname: TerpDerivedDown
+        alertname: TerpRuntimeRoleDown
         exp_alerts:
           - exp_labels:
-              { namespace: terpturnpike, deployment: terp-derived, severity: warning, app: terpturnpike }
+              { namespace: terpturnpike, deployment: terp-rank, severity: warning, app: terpturnpike }
             exp_annotations:
-              summary: "TerpTurnpike derived processor metrics are missing"
-              description: "The derived processor is scheduled to run and Prometheus has no healthy scrape target. Check pod status, PodMonitor discovery and the monitoring NetworkPolicy."
+              summary: "TerpTurnpike runtime role terp-rank has no available replica"
+              description: "The Deployment requests a replica but none is available. Check pod status, image pull, configuration and the role logs. Other roles keep serving; recommendation/search partitions and pending jobs may age."
       - eval_time: 20m
-        alertname: TerpDerivedDown
+        alertname: TerpRuntimeRoleDown
         exp_alerts: []
 
   # CNPG: no healthy instance scrape -> critical; a healthy target returns -> recovers.
@@ -281,4 +281,3 @@ tests:
       - eval_time: 55m
         alertname: TerpBackupMetricsMissing
         exp_alerts: []
-

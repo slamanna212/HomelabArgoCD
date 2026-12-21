@@ -1,0 +1,14 @@
+# Keep the old derived SQLite volume until Phase 8 confirms the PostgreSQL recommendation/search
+# partitions are complete. The derived Deployment and its SQLite processor are retired, but Argo CD
+# prune must not delete this PVC before the rollback window closes.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: terp-derived-state
+  namespace: terpturnpike
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
