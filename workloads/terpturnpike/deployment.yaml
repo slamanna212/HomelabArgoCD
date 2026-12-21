@@ -105,14 +105,14 @@ spec:
               drop: ["ALL"]
           # Image classifier (CPU CLIP, offline): +~475MiB RSS and ~1 core while draining its
           # queue, on top of 7d observed peak 836MiB / 0.17 core for scraping. P1b async image
-          # QA and duplicate detection add background downloads and a product index; 3Gi/3CPU
+          # QA and duplicate detection add background downloads and a product index. 3 CPUs throttled 58% of periods at 1.9 cores average (2026-12-21); 3Gi/8CPU
           # leaves headroom for those loops, requests cover the steady background work.
           resources:
             requests:
-              cpu: 500m
+              cpu: "2"
               memory: 1536Mi
             limits:
-              cpu: "3"
+              cpu: "8"
               memory: 3Gi
           volumeMounts:
             - name: state

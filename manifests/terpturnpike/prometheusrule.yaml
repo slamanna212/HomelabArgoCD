@@ -258,6 +258,61 @@ spec:
             summary: "TerpTurnpike runtime role {{ $labels.deployment }} has no available replica"
             description: "The Deployment requests a replica but none is available. Check pod status, image pull, configuration and the role logs. Other roles keep serving; recommendation/search partitions and pending jobs may age."
 
+        - alert: TerpApiErrors
+          expr: |
+            sum(rate(terp_api_requests_total{outcome="5xx"}[5m])) / sum(rate(terp_api_requests_total[5m])) > 0.01
+            and sum(increase(terp_api_requests_total[5m])) > 50
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike API is returning server errors"
+            description: "More than 1% of API requests have failed with a 5xx for five minutes. Check the terp-api logs and the database."
+
+        - alert: TerpIngestInputsFailing
+          expr: sum by (kind) (increase(terp_ingest_inputs_total{outcome="failed"}[30m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike rejected {{ $labels.kind }} inputs"
+            description: "The ingest role gave up on {{ $labels.kind }} inputs in the last 30 minutes, so those store changes were not applied. See error_message in ops.ingest_inputs where status = 'failed'."
+
+        - alert: TerpDerivedErrors
+          expr: |
+            sum by (__name__) (increase({__name__=~"terp_(rank|search|labs)_products_total", outcome="error"}[30m])) > 20
+          for: 30m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike derived work keeps failing"
+            description: "The rank, search or labs role is failing products repeatedly. See last_error in ops.rank_work, ops.search_work or ops.lab_work."
+
+        - alert: TerpPublicationBehind
+          expr: max(terp_render_overdue_seconds) > 7200 or max(terp_publish_overdue_seconds) > 7200
+          for: 10m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike pages are not being published"
+            description: "The oldest due page render or bucket upload has waited more than two hours. Visitors see old pages. Check the terp-render and terp-publish logs."
+
+        - alert: TerpMailFailing
+          expr: |
+            sum(increase(terp_transactional_mail_total{outcome!="sent"}[15m])) > 0
+            or sum(increase(terp_notify_deliveries_total{outcome=~"failed|uncertain"}[15m])) > 0
+          for: 1m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike email is failing"
+            description: "Sign-in or alert mail did not go out through relay.terpturnpike.com. Check the terp-notify logs and that MAIL_RELAY_TOKEN matches on the Worker and in Key Vault."
+
     # Single-instance CloudNativePG cluster `terpturnpike-db`. PodMonitor `terpturnpike-db` scrapes the
     # instance exporter on port 9187 as job terpturnpike/terpturnpike-db.
     - name: terpturnpike-database

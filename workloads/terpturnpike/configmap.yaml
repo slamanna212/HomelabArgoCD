@@ -8,6 +8,10 @@ metadata:
 data:
   # Public site origin used by render, API, publish and notify links.
   SITE_URL: "https://terpturnpike.com"
+  # Public Turnstile site key (sign-in, contact form); its secret half is in terp-api-secrets.
+  TURNSTILE_SITE_KEY: "0x4AAAAAAG36UEsN97C8WVF5"
+  # Contact form tickets.
+  ORBIT_API_URL: "https://orbit.repair"
   # Thin Worker relay endpoint (Phase 5; the token is in each role's Secret).
   MAIL_RELAY_URL: "https://relay.terpturnpike.com/send"
   # Admin dictionary sync and learned brand aliases (packages/core/src/dictionaries.ts).

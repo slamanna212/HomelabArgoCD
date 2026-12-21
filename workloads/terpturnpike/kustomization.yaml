@@ -28,4 +28,4 @@ resources:
   - podmonitor-cnpg.yaml
 images:
   - name: ghcr.io/slamanna212/terpturnpike-runtime
-    newTag: sha-0b41aaab5a63
+    newTag: sha-0f6a85d05b2a
