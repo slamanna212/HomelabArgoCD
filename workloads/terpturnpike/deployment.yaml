@@ -18,6 +18,9 @@ spec:
       app: terp-scraper
   template:
     metadata:
+      annotations:
+        # ConfigMap env changes do not restart pods; bump this to roll the scraper onto P1b/heartbeat flags.
+        terpturnpike.com/rollout: "2026-12-21T00:20:00Z"
       labels:
         app: terp-scraper
     spec:

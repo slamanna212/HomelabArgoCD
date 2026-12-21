@@ -26,4 +26,11 @@ data:
   # Jane's search API and dutchie.com are behind Cloudflare, which blocks Node's own fetch fingerprint
   # with a 403 even from the home IP. Comma-separated platforms; empty = every platform uses Node's fetch.
   BROWSER_TLS_PLATFORMS: "jane,dutchie"
+  # P1a: unchanged complete refreshes send a heartbeat instead of the full diff.
+  INGEST_HEARTBEAT: "on"
+  # P1b: image scoring runs off the refresh path; duplicate proposals go to the existing review queue.
+  IMAGE_QA_MODE: "async"
+  IMAGE_CLASSIFIER: "true"
+  IMAGE_CLASSIFIER_REVISION: "6b7c523703ae26e39be4b03774966f8571c7f523"
+  DUPLICATE_DETECTOR: "on"
   LOG_LEVEL: "info"
