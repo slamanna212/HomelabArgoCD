@@ -264,8 +264,8 @@ data:
         {
           "id": 7,
           "type": "stat",
-          "title": "Ingest errors (1h)",
-          "description": "",
+          "title": "Rejected ingest inputs (1h)",
+          "description": "Store changes the ingest role gave up on, so they were not applied (TerpIngestInputsFailing).",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -297,7 +297,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(increase(terp_ingest_requests_total{result=\"error\"}[1h])) or vector(0)",
+              "expr": "sum(increase(terp_ingest_inputs_total{outcome=\"failed\"}[1h])) or vector(0)",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -396,7 +396,7 @@ data:
         {
           "id": 36,
           "type": "stat",
-          "title": "Scraper version",
+          "title": "Image version",
           "description": "Build version of the running scraper (APP_VERSION, the image's sha tag).",
           "datasource": {
             "type": "prometheus",
@@ -456,7 +456,7 @@ data:
         {
           "id": 37,
           "type": "stat",
-          "title": "Uptime",
+          "title": "Scraper uptime",
           "description": "Time since the scraper process started. Counters reset on restart.",
           "datasource": {
             "type": "prometheus",
@@ -578,7 +578,7 @@ data:
         {
           "id": 39,
           "type": "stat",
-          "title": "R2 upload errors (1h)",
+          "title": "Raw archive errors (1h)",
           "description": "Failed raw-archive uploads to R2 in the last hour.",
           "datasource": {
             "type": "prometheus",
@@ -641,15 +641,1689 @@ data:
           }
         },
         {
-          "id": 10,
+          "id": 117,
           "type": "row",
-          "title": "Stores",
+          "title": "Site API",
           "collapsed": false,
           "gridPos": {
             "h": 1,
             "w": 24,
             "x": 0,
             "y": 13
+          },
+          "panels": []
+        },
+        {
+          "id": 118,
+          "type": "stat",
+          "title": "Requests (1h)",
+          "description": "Requests answered by the api role, live-feed connections excluded.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 14
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(terp_api_requests_total{outcome!=\"live\"}[1h])) or vector(0)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 119,
+          "type": "stat",
+          "title": "Server errors (1h)",
+          "description": "5xx answers from the api role.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 6,
+            "y": 14
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(terp_api_requests_total{outcome=\"5xx\"}[1h])) or vector(0)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 120,
+          "type": "stat",
+          "title": "Response time p95 (1h)",
+          "description": "95th percentile answer time, live-feed connections excluded.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 12,
+            "y": 14
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1
+                  },
+                  {
+                    "color": "red",
+                    "value": 3
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(terp_api_request_duration_seconds_bucket{outcome!=\"live\"}[1h])))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 121,
+          "type": "stat",
+          "title": "Live visitors",
+          "description": "Open live-feed connections across api replicas: roughly the pages open right now.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 18,
+            "y": 14
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(terp_api_live_subscribers)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 122,
+          "type": "timeseries",
+          "title": "Requests by outcome (per min)",
+          "description": "live = a live-feed connection was opened.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 18
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (outcome) (rate(terp_api_requests_total[5m])) * 60",
+              "legendFormat": "{{outcome}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 123,
+          "type": "timeseries",
+          "title": "Response time (p50 / p95)",
+          "description": "Live-feed connections excluded.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 18
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.5, sum by (le) (rate(terp_api_request_duration_seconds_bucket{outcome!=\"live\"}[15m])))",
+              "legendFormat": "p50",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(terp_api_request_duration_seconds_bucket{outcome!=\"live\"}[15m])))",
+              "legendFormat": "p95",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 124,
+          "type": "row",
+          "title": "Pages and R2",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 26
+          },
+          "panels": []
+        },
+        {
+          "id": 125,
+          "type": "stat",
+          "title": "R2 writes, 30-day projection",
+          "description": "Billed R2 writes (Class A) of the site bucket and raw archive over the last 24 hours, times 30. 1M a month are free, then $4.50 per started million. A launch or layout change inflates it for a day.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 27
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1000000.0
+                  },
+                  {
+                    "color": "red",
+                    "value": 3000000.0
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "30 * (sum(increase(terp_publish_r2_requests_total{operation_class=\"A\"}[24h])) + (sum(increase(terp_r2_put_total[24h])) or vector(0)))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 126,
+          "type": "stat",
+          "title": "Pages waiting to render",
+          "description": "Paths with changes that are not rendered yet.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 6,
+            "y": 27
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(terp_render_pending_paths{container=\"render\"})",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 127,
+          "type": "stat",
+          "title": "Publishing delay",
+          "description": "How long the most overdue render or publish has been due. TerpPublicationBehind fires above 2 hours.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 12,
+            "y": 27
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1800
+                  },
+                  {
+                    "color": "red",
+                    "value": 7200
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(terp_render_overdue_seconds) > max(terp_publish_overdue_seconds) or max(terp_publish_overdue_seconds)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 128,
+          "type": "stat",
+          "title": "Render and publish failures (1h)",
+          "description": "Failed page renders, pointer publishes and edge cache purges. They are retried.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 18,
+            "y": 27
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase({__name__=~\"terp_render_pages_total|terp_publish_pointers_total|terp_publish_purges_total\", outcome=\"failed\"}[1h])) or vector(0)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 129,
+          "type": "timeseries",
+          "title": "R2 requests by purpose (per hour)",
+          "description": "object = page bodies and assets, pointer = route tables and manifests, raw archive = scraped menus. Reads by the edge Worker are not included.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 31
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (operation, purpose) (increase(terp_publish_r2_requests_total[1h]))",
+              "legendFormat": "{{operation}} {{purpose}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum(increase(terp_r2_put_total[1h]))",
+              "legendFormat": "PutObject raw archive",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 130,
+          "type": "timeseries",
+          "title": "Bytes uploaded to the site bucket (per hour)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 31
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(terp_publish_uploaded_bytes_total[1h]))",
+              "legendFormat": "uploaded",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 131,
+          "type": "timeseries",
+          "title": "Pages rendered by result (per hour)",
+          "description": "changed = uploaded again. A class that is almost never unchanged is a place to save R2 writes.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 39
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (class, outcome) (increase(terp_render_pages_total[1h]))",
+              "legendFormat": "{{class}} {{outcome}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 132,
+          "type": "timeseries",
+          "title": "Render time p95",
+          "description": "Time to render one path and store its output.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 39
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (le, class) (rate(terp_render_duration_seconds_bucket[30m])))",
+              "legendFormat": "{{class}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 133,
+          "type": "timeseries",
+          "title": "Render and publish backlog",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 47
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(terp_render_pending_paths{container=\"render\"})",
+              "legendFormat": "paths to render",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "max(terp_publish_pending_pointers{container=\"publish\"})",
+              "legendFormat": "pointers to publish",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 134,
+          "type": "timeseries",
+          "title": "Pointer publishes by result (per hour)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 47
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (lane, outcome) (increase(terp_publish_pointers_total[1h]))",
+              "legendFormat": "{{lane}} {{outcome}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "type": "row",
+          "title": "Ingest, raw archive and keys",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 55
+          },
+          "panels": []
+        },
+        {
+          "id": 25,
+          "type": "timeseries",
+          "title": "Ingest inputs by kind (per hour)",
+          "description": "Store changes the ingest role applied to PostgreSQL. retry = will be tried again, failed = given up.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 56
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              },
+              "noValue": "N/A"
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (kind, outcome) (increase(terp_ingest_inputs_total[1h]))",
+              "legendFormat": "{{kind}} {{outcome}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 26,
+          "type": "timeseries",
+          "title": "Diff items sent (per hour)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 56
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (type) (increase(terp_diff_items_total[1h]))",
+              "legendFormat": "{{type}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "type": "timeseries",
+          "title": "R2 raw archive uploads (per hour)",
+          "description": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 64
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (result) (increase(terp_r2_put_total[1h]))",
+              "legendFormat": "{{result}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 28,
+          "type": "timeseries",
+          "title": "Key refresh age",
+          "description": "TerpKeyRefreshFailing fires after 12h",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 64
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "time() - max by (platform) (terp_key_refresh_last_success_timestamp_seconds)",
+              "legendFormat": "{{platform}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 46,
+          "type": "row",
+          "title": "Ingest efficiency",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 72
+          },
+          "panels": []
+        },
+        {
+          "id": 47,
+          "type": "stat",
+          "title": "Unchanged runs (6h)",
+          "description": "Complete runs with no listing or deal changes, as a share of all runs handed to ingest.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 73
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "noValue": "N/A"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(terp_ingest_runs_total{mode=\"unchanged\"}[6h])) / sum(increase(terp_ingest_runs_total[6h]))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 48,
+          "type": "stat",
+          "title": "Heartbeats accepted (1h)",
+          "description": "Unchanged menus acknowledged by a small heartbeat instead of the full menu.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 6,
+            "y": 73
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(terp_ingest_runs_total{mode=\"heartbeat\", outcome=~\"accepted|noop\"}[1h]))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 49,
+          "type": "stat",
+          "title": "Heartbeats rejected / reconciled (1h)",
+          "description": "Heartbeats ingest refused (mismatch, outdated) or answered with a full-reconciliation request.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 12,
+            "y": 73
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(terp_ingest_runs_total{mode=\"heartbeat\", outcome=~\"rejected|reconcile\"}[1h]))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 50,
+          "type": "stat",
+          "title": "Payload p95 (1h)",
+          "description": "95th percentile size of a store run, all modes.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 18,
+            "y": 73
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "noValue": "N/A"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(terp_ingest_payload_bytes_bucket[1h])))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 51,
+          "type": "timeseries",
+          "title": "Ingest runs by mode and outcome (per hour)",
+          "description": "mode: full (changes), unchanged (complete, no changes), partial (incomplete refresh), heartbeat. outcome is ingest's answer.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 77
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (mode, outcome) (increase(terp_ingest_runs_total[1h]))",
+              "legendFormat": "{{mode}} {{outcome}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 52,
+          "type": "timeseries",
+          "title": "Bytes per run by mode (p50 / p95)",
+          "description": "Size of a store run handed to ingest.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 77
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.5, sum by (le, mode) (rate(terp_ingest_payload_bytes_bucket[1h])))",
+              "legendFormat": "p50 {{mode}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum by (le, mode) (rate(terp_ingest_payload_bytes_bucket[1h])))",
+              "legendFormat": "p95 {{mode}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 53,
+          "type": "timeseries",
+          "title": "Last acknowledged check vs last real change",
+          "description": "Per store: age of the last run ingest acknowledged (any mode) and of the last acknowledged run that carried changes. A large ack age is a stale store; a large change age alone is a quiet menu, not a failure.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 85
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (store_name) (time() - terp_store_last_ack_timestamp_seconds{platform=~\"$platform\"})",
+              "legendFormat": "ack {{store_name}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "max by (store_name) (time() - terp_store_last_change_timestamp_seconds{platform=~\"$platform\"})",
+              "legendFormat": "change {{store_name}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 138,
+          "type": "timeseries",
+          "title": "Time to apply an input (p95)",
+          "description": "Time the ingest role takes to apply one store change to PostgreSQL.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 85
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (le, kind) (rate(terp_ingest_input_seconds_bucket[30m])))",
+              "legendFormat": "{{kind}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "type": "row",
+          "title": "Scraping: stores",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 93
           },
           "panels": []
         },
@@ -666,7 +2340,7 @@ data:
             "w": 24,
             "h": 12,
             "x": 0,
-            "y": 14
+            "y": 94
           },
           "targets": [
             {
@@ -1059,7 +2733,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 26
+            "y": 106
           },
           "fieldConfig": {
             "defaults": {
@@ -1114,7 +2788,7 @@ data:
             "w": 12,
             "h": 8,
             "x": 12,
-            "y": 26
+            "y": 106
           },
           "targets": [
             {
@@ -1166,7 +2840,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 34
+            "y": 114
           },
           "fieldConfig": {
             "defaults": {
@@ -1221,7 +2895,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 34
+            "y": 114
           },
           "fieldConfig": {
             "defaults": {
@@ -1276,7 +2950,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 42
+            "y": 122
           },
           "fieldConfig": {
             "defaults": {
@@ -1331,7 +3005,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 42
+            "y": 122
           },
           "fieldConfig": {
             "defaults": {
@@ -1386,7 +3060,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 50
+            "y": 130
           },
           "fieldConfig": {
             "defaults": {
@@ -1441,7 +3115,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 50
+            "y": 130
           },
           "fieldConfig": {
             "defaults": {
@@ -1496,7 +3170,7 @@ data:
             "w": 12,
             "h": 8,
             "x": 0,
-            "y": 58
+            "y": 138
           },
           "targets": [
             {
@@ -1548,7 +3222,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 58
+            "y": 138
           },
           "fieldConfig": {
             "defaults": {
@@ -1603,7 +3277,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 66
+            "y": 146
           },
           "fieldConfig": {
             "defaults": {
@@ -1660,7 +3334,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 66
+            "y": 146
           },
           "fieldConfig": {
             "defaults": {
@@ -1705,13 +3379,13 @@ data:
         {
           "id": 19,
           "type": "row",
-          "title": "Platforms and requests",
+          "title": "Scraping: platforms and requests",
           "collapsed": false,
           "gridPos": {
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 74
+            "y": 154
           },
           "panels": []
         },
@@ -1728,7 +3402,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 75
+            "y": 155
           },
           "fieldConfig": {
             "defaults": {
@@ -1783,7 +3457,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 75
+            "y": 155
           },
           "fieldConfig": {
             "defaults": {
@@ -1838,7 +3512,7 @@ data:
             "w": 12,
             "h": 8,
             "x": 0,
-            "y": 83
+            "y": 163
           },
           "targets": [
             {
@@ -1890,7 +3564,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 83
+            "y": 163
           },
           "fieldConfig": {
             "defaults": {
@@ -1945,7 +3619,7 @@ data:
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 91
+            "y": 171
           },
           "fieldConfig": {
             "defaults": {
@@ -1988,239 +3662,6 @@ data:
           ]
         },
         {
-          "id": 24,
-          "type": "row",
-          "title": "Ingest, archive, keys",
-          "collapsed": false,
-          "gridPos": {
-            "h": 1,
-            "w": 24,
-            "x": 0,
-            "y": 99
-          },
-          "panels": []
-        },
-        {
-          "id": 25,
-          "type": "timeseries",
-          "title": "Ingest requests (per hour)",
-          "description": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 100
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (exported_endpoint, result) (increase(terp_ingest_requests_total[1h]))",
-              "legendFormat": "{{exported_endpoint}} {{result}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 26,
-          "type": "timeseries",
-          "title": "Diff items sent (per hour)",
-          "description": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 100
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "normal",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (type) (increase(terp_diff_items_total[1h]))",
-              "legendFormat": "{{type}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 27,
-          "type": "timeseries",
-          "title": "R2 raw archive uploads (per hour)",
-          "description": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 108
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (result) (increase(terp_r2_put_total[1h]))",
-              "legendFormat": "{{result}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 28,
-          "type": "timeseries",
-          "title": "Key refresh age",
-          "description": "TerpKeyRefreshFailing fires after 12h",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 108
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "time() - max by (platform) (terp_key_refresh_last_success_timestamp_seconds)",
-              "legendFormat": "{{platform}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
           "id": 29,
           "type": "row",
           "title": "Lab queue and matching",
@@ -2229,7 +3670,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 116
+            "y": 179
           },
           "panels": []
         },
@@ -2246,7 +3687,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 117
+            "y": 180
           },
           "fieldConfig": {
             "defaults": {
@@ -2301,7 +3742,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 117
+            "y": 180
           },
           "fieldConfig": {
             "defaults": {
@@ -2356,7 +3797,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 125
+            "y": 188
           },
           "fieldConfig": {
             "defaults": {
@@ -2411,7 +3852,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 125
+            "y": 188
           },
           "fieldConfig": {
             "defaults": {
@@ -2484,7 +3925,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 133
+            "y": 196
           },
           "fieldConfig": {
             "defaults": {
@@ -2529,7 +3970,7 @@ data:
         {
           "id": 35,
           "type": "timeseries",
-          "title": "Process memory",
+          "title": "Scraper memory",
           "description": "",
           "datasource": {
             "type": "prometheus",
@@ -2539,7 +3980,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 133
+            "y": 196
           },
           "fieldConfig": {
             "defaults": {
@@ -2591,989 +4032,6 @@ data:
           ]
         },
         {
-          "id": 46,
-          "type": "row",
-          "title": "Ingest efficiency",
-          "collapsed": false,
-          "gridPos": {
-            "h": 1,
-            "w": 24,
-            "x": 0,
-            "y": 141
-          },
-          "panels": []
-        },
-        {
-          "id": 47,
-          "type": "stat",
-          "title": "Unchanged runs (6h)",
-          "description": "Complete runs with no listing or deal changes: heartbeat candidates (P1a). Share of all runs posted to ingest.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 0,
-            "y": 142
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percentunit",
-              "noValue": "N/A"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(terp_ingest_runs_total{mode=\"unchanged\"}[6h])) / sum(increase(terp_ingest_runs_total[6h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 48,
-          "type": "stat",
-          "title": "Heartbeats accepted (1h)",
-          "description": "P1a heartbeats ingest acknowledged without loading the menu. N/A until heartbeat ships.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 6,
-            "y": 142
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(terp_ingest_runs_total{mode=\"heartbeat\", outcome=~\"accepted|noop\"}[1h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 49,
-          "type": "stat",
-          "title": "Heartbeats rejected / reconciled (1h)",
-          "description": "Heartbeats ingest refused (mismatch, outdated) or answered with a full-reconciliation request. N/A until heartbeat ships.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 12,
-            "y": 142
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 1
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(terp_ingest_runs_total{mode=\"heartbeat\", outcome=~\"rejected|reconcile\"}[1h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 50,
-          "type": "stat",
-          "title": "Payload p95 (1h)",
-          "description": "95th percentile request body of a store run, all modes.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 18,
-            "y": 142
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "bytes",
-              "noValue": "N/A"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "histogram_quantile(0.95, sum by (le) (rate(terp_ingest_payload_bytes_bucket[1h])))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 51,
-          "type": "timeseries",
-          "title": "Ingest runs by mode and outcome (per hour)",
-          "description": "mode: full (changes), unchanged (complete, no changes), partial (incomplete refresh), heartbeat (P1a). outcome is ingest's answer.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 146
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "normal",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (mode, outcome) (increase(terp_ingest_runs_total[1h]))",
-              "legendFormat": "{{mode}} {{outcome}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 52,
-          "type": "timeseries",
-          "title": "Bytes per run by mode (p50 / p95)",
-          "description": "Request body of a store run posted to ingest.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 146
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "bytes",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "histogram_quantile(0.5, sum by (le, mode) (rate(terp_ingest_payload_bytes_bucket[1h])))",
-              "legendFormat": "p50 {{mode}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            },
-            {
-              "refId": "B",
-              "expr": "histogram_quantile(0.95, sum by (le, mode) (rate(terp_ingest_payload_bytes_bucket[1h])))",
-              "legendFormat": "p95 {{mode}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 53,
-          "type": "timeseries",
-          "title": "Last acknowledged check vs last real change",
-          "description": "Per store: age of the last run ingest acknowledged (any mode) and of the last acknowledged run that carried changes. A large ack age is a stale store; a large change age alone is a quiet menu, not a failure.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 154
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max by (store_name) (time() - terp_store_last_ack_timestamp_seconds{platform=~\"$platform\"})",
-              "legendFormat": "ack {{store_name}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            },
-            {
-              "refId": "B",
-              "expr": "max by (store_name) (time() - terp_store_last_change_timestamp_seconds{platform=~\"$platform\"})",
-              "legendFormat": "change {{store_name}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 54,
-          "type": "text",
-          "title": "D1 rows per run (from Worker aggregates)",
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 154
-          },
-          "options": {
-            "mode": "markdown",
-            "content": "D1 rows read/written per run by mode are **not** scraper metrics: they come from the backend Worker's sampled `usage` log lines (`source=ingest`, `@terp/db/usage`, `USAGE_SAMPLE_RATE`) or the optional `USAGE_ANALYTICS` Analytics Engine dataset. See `docs/scaling/baseline.md` in the TerpTurnpike repo. Compare measured rows per run by mode; do not infer savings from run counts here."
-          }
-        },
-        {
-          "id": 55,
-          "type": "row",
-          "title": "Recommendation delivery",
-          "collapsed": false,
-          "gridPos": {
-            "h": 1,
-            "w": 24,
-            "x": 0,
-            "y": 162
-          },
-          "panels": []
-        },
-        {
-          "id": 56,
-          "type": "stat",
-          "title": "Pending products",
-          "description": "Products waiting for a ranking rebuild (P3a). N/A until the processor runs this task.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 0,
-            "y": 163
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max(terp_processor_pending{task=\"recommendations\"})",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 57,
-          "type": "stat",
-          "title": "Oldest work",
-          "description": "Age of the oldest waiting product (0 = idle).",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 6,
-            "y": 163
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "noValue": "N/A"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max(terp_processor_oldest_pending_seconds{task=\"recommendations\"})",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 58,
-          "type": "stat",
-          "title": "Products with published lists",
-          "description": "Share of eligible products that have a published recommendation list.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 12,
-            "y": 163
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percentunit",
-              "noValue": "N/A"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max(terp_publish_coverage_ratio{kind=\"recommendations\"})",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 59,
-          "type": "stat",
-          "title": "Publication errors (1h)",
-          "description": "Failed or rejected recommendation publications.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 18,
-            "y": 163
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "red",
-                    "value": 1
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(terp_publish_total{kind=\"recommendations\", outcome!=\"ok\"}[1h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 60,
-          "type": "timeseries",
-          "title": "Build duration p95",
-          "description": "One recommendation build pass.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 167
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "histogram_quantile(0.95, sum by (le) (rate(terp_processor_duration_seconds_bucket{task=\"recommendations\"}[1h])))",
-              "legendFormat": "p95",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 61,
-          "type": "text",
-          "title": "Fallback rate and viewport-to-cards p95",
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 167
-          },
-          "options": {
-            "mode": "markdown",
-            "content": "Fallback rate (missing shortlist → previous copy or section omitted) and p95 time from viewport trigger to visible cards are measured in the web Worker (`/api/related` usage counters) and browser timings, not here. A successful upload is not proof the browser displayed a result."
-          }
-        },
-        {
-          "id": 62,
-          "type": "row",
-          "title": "Search pilot",
-          "collapsed": false,
-          "gridPos": {
-            "h": 1,
-            "w": 24,
-            "x": 0,
-            "y": 175
-          },
-          "panels": []
-        },
-        {
-          "id": 63,
-          "type": "stat",
-          "title": "Changed shards (24h)",
-          "description": "Shards written by successful search-index publications (P3a/P6 pilot). N/A until the pilot runs.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 0,
-            "y": 176
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(terp_publish_objects_total{kind=\"search_index\"}[24h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 64,
-          "type": "stat",
-          "title": "Compressed bytes (24h)",
-          "description": "Compressed bytes written by search-index publications.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 6,
-            "y": 176
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "bytes",
-              "noValue": "N/A"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(terp_publish_bytes_total{kind=\"search_index\"}[24h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 65,
-          "type": "stat",
-          "title": "Publication lag",
-          "description": "Time since the last successful search-index publication.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 12,
-            "y": 176
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "noValue": "N/A"
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "time() - max(terp_publish_last_success_timestamp_seconds{kind=\"search_index\"})",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 66,
-          "type": "stat",
-          "title": "Relevance probe",
-          "description": "Fixed-query relevance probe against the published index (1 = every expected result found).",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 6,
-            "x": 18,
-            "y": 176
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percentunit",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 0.9
-                  },
-                  {
-                    "color": "green",
-                    "value": 0.98
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "area",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max(terp_publish_quality_probe_ratio{kind=\"search_index\"})",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 67,
-          "type": "timeseries",
-          "title": "Search index publications (per hour)",
-          "description": "Search-index publication outcomes and backlog.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 180
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (outcome) (increase(terp_publish_total{kind=\"search_index\"}[1h]))",
-              "legendFormat": "{{outcome}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            },
-            {
-              "refId": "B",
-              "expr": "max(terp_processor_pending{task=\"search_index\"})",
-              "legendFormat": "pending",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 68,
-          "type": "text",
-          "title": "Fallback rate and local query latency",
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 180
-          },
-          "options": {
-            "mode": "markdown",
-            "content": "Fallback to the existing search endpoint and local query latency are browser/Worker measurements (P6 pilot report), not scraper metrics. Keep the existing endpoint on failure or incomplete coverage."
-          }
-        },
-        {
           "id": 69,
           "type": "row",
           "title": "Image QA",
@@ -3582,7 +4040,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 188
+            "y": 204
           },
           "panels": []
         },
@@ -3599,7 +4057,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 0,
-            "y": 189
+            "y": 205
           },
           "fieldConfig": {
             "defaults": {
@@ -3659,7 +4117,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 4,
-            "y": 189
+            "y": 205
           },
           "fieldConfig": {
             "defaults": {
@@ -3719,7 +4177,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 8,
-            "y": 189
+            "y": 205
           },
           "fieldConfig": {
             "defaults": {
@@ -3764,7 +4222,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 12,
-            "y": 189
+            "y": 205
           },
           "fieldConfig": {
             "defaults": {
@@ -3809,7 +4267,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 16,
-            "y": 189
+            "y": 205
           },
           "fieldConfig": {
             "defaults": {
@@ -3854,7 +4312,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 20,
-            "y": 189
+            "y": 205
           },
           "fieldConfig": {
             "defaults": {
@@ -3899,7 +4357,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 193
+            "y": 209
           },
           "fieldConfig": {
             "defaults": {
@@ -3955,7 +4413,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 193
+            "y": 209
           },
           "fieldConfig": {
             "defaults": {
@@ -4011,7 +4469,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 201
+            "y": 217
           },
           "fieldConfig": {
             "defaults": {
@@ -4067,7 +4525,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 201
+            "y": 217
           },
           "fieldConfig": {
             "defaults": {
@@ -4121,7 +4579,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 209
+            "y": 225
           },
           "panels": []
         },
@@ -4138,7 +4596,7 @@ data:
             "h": 4,
             "w": 5,
             "x": 0,
-            "y": 210
+            "y": 226
           },
           "fieldConfig": {
             "defaults": {
@@ -4174,7 +4632,7 @@ data:
           "id": 82,
           "type": "stat",
           "title": "Review groups",
-          "description": "Unique duplicate review groups waiting for a human (P1b detector). N/A until it ships.",
+          "description": "Unique duplicate review groups waiting for a human.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4183,7 +4641,7 @@ data:
             "h": 4,
             "w": 5,
             "x": 5,
-            "y": 210
+            "y": 226
           },
           "fieldConfig": {
             "defaults": {
@@ -4228,7 +4686,7 @@ data:
             "h": 4,
             "w": 5,
             "x": 10,
-            "y": 210
+            "y": 226
           },
           "fieldConfig": {
             "defaults": {
@@ -4273,7 +4731,7 @@ data:
             "h": 4,
             "w": 5,
             "x": 15,
-            "y": 210
+            "y": 226
           },
           "fieldConfig": {
             "defaults": {
@@ -4318,7 +4776,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 20,
-            "y": 210
+            "y": 226
           },
           "fieldConfig": {
             "defaults": {
@@ -4354,7 +4812,7 @@ data:
           "id": 86,
           "type": "timeseries",
           "title": "Outcomes (per hour)",
-          "description": "merged / rejected by the judge or reviewer memory, review = sent to the human queue, confirmed = confirmed groups (P1b).",
+          "description": "merged / rejected by the judge or reviewer memory, review = sent to the human queue, confirmed = confirmed groups.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4363,7 +4821,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 214
+            "y": 230
           },
           "fieldConfig": {
             "defaults": {
@@ -4419,7 +4877,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 214
+            "y": 230
           },
           "fieldConfig": {
             "defaults": {
@@ -4472,32 +4930,157 @@ data:
           ]
         },
         {
-          "id": 88,
+          "id": 135,
           "type": "row",
-          "title": "Resources and reliability",
+          "title": "Email",
           "collapsed": false,
           "gridPos": {
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 222
+            "y": 238
           },
           "panels": []
         },
         {
-          "id": 89,
+          "id": 136,
+          "type": "timeseries",
+          "title": "Alert delivery runs (per hour)",
+          "description": "Runs of the notify role by mode, not a count of emails: run = started, then what the run contained (emails, sent, skipped, failed, uncertain).",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 239
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (mode, outcome) (increase(terp_notify_deliveries_total[1h]))",
+              "legendFormat": "{{mode}} {{outcome}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 137,
+          "type": "timeseries",
+          "title": "Sign-in and account mail (per hour)",
+          "description": "Transactional mail through the relay by outcome. N/A until the first mail after a restart.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 239
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (outcome) (increase(terp_transactional_mail_total[1h]))",
+              "legendFormat": "{{outcome}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 101,
+          "type": "row",
+          "title": "Database and backups",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 247
+          },
+          "panels": []
+        },
+        {
+          "id": 102,
           "type": "stat",
-          "title": "Metrics target",
-          "description": "Prometheus can scrape the scraper/processor pod (up). The processor runs in the scraper process, so this one target covers both.",
+          "title": "DB instances up",
+          "description": "Postgres instances reporting cnpg_collector_up == 1. Expected 1 (single instance; Longhorn replicates the volume).",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "gridPos": {
             "h": 4,
-            "w": 4,
+            "w": 8,
             "x": 0,
-            "y": 223
+            "y": 248
           },
           "fieldConfig": {
             "defaults": {
@@ -4519,21 +5102,7 @@ data:
               "color": {
                 "mode": "thresholds"
               },
-              "mappings": [
-                {
-                  "type": "value",
-                  "options": {
-                    "0": {
-                      "text": "down",
-                      "index": 0
-                    },
-                    "1": {
-                      "text": "up",
-                      "index": 1
-                    }
-                  }
-                }
-              ]
+              "mappings": []
             },
             "overrides": []
           },
@@ -4552,7 +5121,524 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max(up{job=\"terpturnpike/terp-scraper\"})",
+              "expr": "count(cnpg_collector_up{job=\"terpturnpike/terpturnpike-db\"} == 1)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 106,
+          "type": "stat",
+          "title": "Worst DB volume used",
+          "description": "terpturnpike-db volume fraction (data and WAL share it) from kubelet volume stats. 85% is the alert threshold.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 8,
+            "x": 8,
+            "y": 248
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 0.85
+                  },
+                  {
+                    "color": "red",
+                    "value": 0.95
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": []
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"} / kubelet_volume_stats_capacity_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"})",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 112,
+          "type": "stat",
+          "title": "DB restarts (24h)",
+          "description": "Restarts of the postgres container in terpturnpike-db instance pods over 24h.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 8,
+            "x": 16,
+            "y": 248
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1
+                  },
+                  {
+                    "color": "red",
+                    "value": 3
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": []
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", pod=~\"terpturnpike-db-[0-9]+\", container=\"postgres\"}[24h]))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 107,
+          "type": "stat",
+          "title": "Backups succeeded (24h)",
+          "description": "k8up successful backup jobs for terpturnpike in the last 24h (jobType=backup). The Schedule runs daily at 02:30 UTC.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 8,
+            "x": 0,
+            "y": 252
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": []
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(k8up_jobs_successful_counter{exported_namespace=\"terpturnpike\", jobType=\"backup\"}[24h]))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 108,
+          "type": "stat",
+          "title": "Backups failed (24h)",
+          "description": "k8up failed backup jobs for terpturnpike in the last 24h (jobType=backup).",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 8,
+            "x": 8,
+            "y": 252
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": []
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(k8up_jobs_failed_counter{exported_namespace=\"terpturnpike\", jobType=\"backup\"}[24h]))",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 109,
+          "type": "stat",
+          "title": "Last backup success age",
+          "description": "Age since the k8up successful-backup counter last increased, derived by the terpturnpike:k8up_backup_last_success_timestamp_seconds recording rule (k8up 4.10.1 exports no last-success timestamp). N/A after 48h without a success or if k8up metrics are missing.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 8,
+            "x": 16,
+            "y": 252
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 93600
+                  },
+                  {
+                    "color": "red",
+                    "value": 172800
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": []
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "time() - terpturnpike:k8up_backup_last_success_timestamp_seconds",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 115,
+          "type": "timeseries",
+          "title": "DB volume usage by PVC",
+          "description": "Data volume usage for terpturnpike-db from kubelet volume stats.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 256
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"} / kubelet_volume_stats_capacity_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"})",
+              "legendFormat": "{{persistentvolumeclaim}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 116,
+          "type": "timeseries",
+          "title": "Backup outcomes (per hour)",
+          "description": "k8up backup jobs for terpturnpike by outcome, per hour.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 256
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "custom": {
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "table",
+              "placement": "right",
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(k8up_jobs_successful_counter{exported_namespace=\"terpturnpike\", jobType=\"backup\"}[1h]))",
+              "legendFormat": "successful",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum(increase(k8up_jobs_failed_counter{exported_namespace=\"terpturnpike\", jobType=\"backup\"}[1h]))",
+              "legendFormat": "failed",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 88,
+          "type": "row",
+          "title": "Resources and reliability",
+          "collapsed": false,
+          "gridPos": {
+            "h": 1,
+            "w": 24,
+            "x": 0,
+            "y": 264
+          },
+          "panels": []
+        },
+        {
+          "id": 89,
+          "type": "stat",
+          "title": "Targets down",
+          "description": "TerpTurnpike pods Prometheus cannot scrape: scraper, runtime roles and database.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 0,
+            "y": 265
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "N/A",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "none",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "count(up{namespace=\"terpturnpike\"} == 0) or vector(0)",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -4563,8 +5649,8 @@ data:
         {
           "id": 90,
           "type": "stat",
-          "title": "CPU throttling (15m)",
-          "description": "Share of CFS periods in which the scraper container was throttled.",
+          "title": "Worst CPU throttling (15m)",
+          "description": "Share of CFS periods throttled, for the most throttled role.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4573,7 +5659,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 4,
-            "y": 223
+            "y": 265
           },
           "fieldConfig": {
             "defaults": {
@@ -4617,7 +5703,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[15m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[15m]))",
+              "expr": "max(sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[15m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[15m])))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -4628,8 +5714,8 @@ data:
         {
           "id": 91,
           "type": "stat",
-          "title": "Memory vs limit",
-          "description": "Working set as a share of the container memory limit.",
+          "title": "Worst memory vs limit",
+          "description": "Working set as a share of the memory limit, for the role closest to it.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4638,7 +5724,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 8,
-            "y": 223
+            "y": 265
           },
           "fieldConfig": {
             "defaults": {
@@ -4682,7 +5768,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}) / max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\", resource=\"memory\"})",
+              "expr": "max(max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}) / max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\", resource=\"memory\"}))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -4694,7 +5780,7 @@ data:
           "id": 92,
           "type": "stat",
           "title": "Restarts (24h)",
-          "description": "Container restarts of the scraper pod.",
+          "description": "Container restarts across all roles, database excluded.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4703,7 +5789,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 12,
-            "y": 223
+            "y": 265
           },
           "fieldConfig": {
             "defaults": {
@@ -4743,7 +5829,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[24h]))",
+              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[24h]))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -4754,7 +5840,7 @@ data:
         {
           "id": 93,
           "type": "stat",
-          "title": "State volume used",
+          "title": "Scraper volume used",
           "description": "terp-scraper-state PVC usage.",
           "datasource": {
             "type": "prometheus",
@@ -4764,7 +5850,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 16,
-            "y": 223
+            "y": 265
           },
           "fieldConfig": {
             "defaults": {
@@ -4829,7 +5915,7 @@ data:
             "h": 4,
             "w": 4,
             "x": 20,
-            "y": 223
+            "y": 265
           },
           "fieldConfig": {
             "defaults": {
@@ -4884,8 +5970,8 @@ data:
         {
           "id": 95,
           "type": "timeseries",
-          "title": "RSS vs limit",
-          "description": "Process RSS and container working set against the memory limit.",
+          "title": "Memory by role",
+          "description": "Container working set against its memory limit, and scraper process RSS.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4894,7 +5980,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 227
+            "y": 269
           },
           "fieldConfig": {
             "defaults": {
@@ -4958,8 +6044,8 @@ data:
         {
           "id": 96,
           "type": "timeseries",
-          "title": "CPU usage and throttling",
-          "description": "Container CPU (cores) against its limit, and the throttled share of CFS periods.",
+          "title": "CPU by role",
+          "description": "CPU (cores) per role against its limit, and the throttled share of CFS periods.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -4968,7 +6054,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 227
+            "y": 269
           },
           "fieldConfig": {
             "defaults": {
@@ -5032,7 +6118,7 @@ data:
         {
           "id": 97,
           "type": "timeseries",
-          "title": "Processor checkpoint lag",
+          "title": "Background task check lag",
           "description": "Time since each background task last checked its backlog. Compare with terp_processor_interval_seconds; a lag that keeps growing means the task stalled.",
           "datasource": {
             "type": "prometheus",
@@ -5042,7 +6128,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 235
+            "y": 277
           },
           "fieldConfig": {
             "defaults": {
@@ -5097,8 +6183,8 @@ data:
         {
           "id": 98,
           "type": "timeseries",
-          "title": "Retries by workload (per hour)",
-          "description": "Ingest client retries by endpoint and failed publications by kind.",
+          "title": "Retries and failures (per hour)",
+          "description": "Ingest inputs that will be tried again, and match updates the scraper could not hand over.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -5107,7 +6193,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 235
+            "y": 277
           },
           "fieldConfig": {
             "defaults": {
@@ -5141,8 +6227,8 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (endpoint) (increase(terp_ingest_requests_total{result=\"retry\"}[1h]))",
-              "legendFormat": "retry {{endpoint}}",
+              "expr": "sum by (kind) (increase(terp_ingest_inputs_total{outcome=\"retry\"}[1h]))",
+              "legendFormat": "ingest retry {{kind}}",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -5151,7 +6237,7 @@ data:
             {
               "refId": "B",
               "expr": "sum by (kind) (increase(terp_publish_total{outcome!=\"ok\"}[1h]))",
-              "legendFormat": "publish failed {{kind}}",
+              "legendFormat": "handover failed {{kind}}",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -5172,7 +6258,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 243
+            "y": 285
           },
           "fieldConfig": {
             "defaults": {
@@ -5237,7 +6323,7 @@ data:
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 243
+            "y": 285
           },
           "fieldConfig": {
             "defaults": {
@@ -5288,531 +6374,12 @@ data:
               }
             }
           ]
-        },
-        {
-          "id": 101,
-          "type": "row",
-          "title": "Phase 1 platform",
-          "collapsed": false,
-          "gridPos": {
-            "h": 1,
-            "w": 24,
-            "x": 0,
-            "y": 251
-          },
-          "panels": []
-        },
-        {
-          "id": 102,
-          "type": "stat",
-          "title": "DB instances up",
-          "description": "Postgres instances reporting cnpg_collector_up == 1. Expected 1 (single instance; Longhorn replicates the volume).",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 8,
-            "x": 0,
-            "y": 252
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "green",
-                    "value": 1
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "count(cnpg_collector_up{job=\"terpturnpike/terpturnpike-db\"} == 1)",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 106,
-          "type": "stat",
-          "title": "Worst DB volume used",
-          "description": "terpturnpike-db volume fraction (data and WAL share it) from kubelet volume stats. 85% is the alert threshold.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 8,
-            "x": 8,
-            "y": 252
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percentunit",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 0.85
-                  },
-                  {
-                    "color": "red",
-                    "value": 0.95
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"} / kubelet_volume_stats_capacity_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"})",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 107,
-          "type": "stat",
-          "title": "Backups succeeded (24h)",
-          "description": "k8up successful backup jobs for terpturnpike in the last 24h (jobType=backup). The Schedule runs daily at 02:30 UTC.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 8,
-            "x": 0,
-            "y": 256
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "green",
-                    "value": 1
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(k8up_jobs_successful_counter{exported_namespace=\"terpturnpike\", jobType=\"backup\"}[24h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 108,
-          "type": "stat",
-          "title": "Backups failed (24h)",
-          "description": "k8up failed backup jobs for terpturnpike in the last 24h (jobType=backup).",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 8,
-            "x": 8,
-            "y": 256
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "red",
-                    "value": 1
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(k8up_jobs_failed_counter{exported_namespace=\"terpturnpike\", jobType=\"backup\"}[24h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 109,
-          "type": "stat",
-          "title": "Last backup success age",
-          "description": "Age since the k8up successful-backup counter last increased, derived by the terpturnpike:k8up_backup_last_success_timestamp_seconds recording rule (k8up 4.10.1 exports no last-success timestamp). N/A after 48h without a success or if k8up metrics are missing.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 8,
-            "x": 16,
-            "y": 256
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 93600
-                  },
-                  {
-                    "color": "red",
-                    "value": 172800
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "time() - terpturnpike:k8up_backup_last_success_timestamp_seconds",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 112,
-          "type": "stat",
-          "title": "DB restarts (24h)",
-          "description": "Restarts of the postgres container in terpturnpike-db instance pods over 24h.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 4,
-            "w": 8,
-            "x": 16,
-            "y": 252
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "orange",
-                    "value": 1
-                  },
-                  {
-                    "color": "red",
-                    "value": 3
-                  }
-                ]
-              },
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": []
-            },
-            "overrides": []
-          },
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "colorMode": "value",
-            "graphMode": "none",
-            "textMode": "auto"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", pod=~\"terpturnpike-db-[0-9]+\", container=\"postgres\"}[24h]))",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 115,
-          "type": "timeseries",
-          "title": "DB volume usage by PVC",
-          "description": "Data volume usage for terpturnpike-db from kubelet volume stats.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 260
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percentunit",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"} / kubelet_volume_stats_capacity_bytes{namespace=\"terpturnpike\", persistentvolumeclaim=~\"terpturnpike-db-.+\"})",
-              "legendFormat": "{{persistentvolumeclaim}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
-        },
-        {
-          "id": 116,
-          "type": "timeseries",
-          "title": "Backup outcomes (per hour)",
-          "description": "k8up backup jobs for terpturnpike by outcome, per hour.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 260
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "noValue": "N/A",
-              "custom": {
-                "lineWidth": 1,
-                "fillOpacity": 10,
-                "showPoints": "never",
-                "stacking": {
-                  "mode": "none",
-                  "group": "A"
-                }
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "right",
-              "calcs": [
-                "lastNotNull"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(increase(k8up_jobs_successful_counter{exported_namespace=\"terpturnpike\", jobType=\"backup\"}[1h]))",
-              "legendFormat": "successful",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            },
-            {
-              "refId": "B",
-              "expr": "sum(increase(k8up_jobs_failed_counter{exported_namespace=\"terpturnpike\", jobType=\"backup\"}[1h]))",
-              "legendFormat": "failed",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              }
-            }
-          ]
         }
       ],
       "refresh": "1m",
       "schemaVersion": 39,
       "tags": [
-        "terpturnpike",
-        "scraper"
+        "terpturnpike"
       ],
       "templating": {
         "list": [
@@ -5861,8 +6428,8 @@ data:
       },
       "timepicker": {},
       "timezone": "browser",
-      "title": "TerpTurnpike Scraper",
+      "title": "TerpTurnpike",
       "uid": "terpturnpike-scraper",
-      "version": 4,
+      "version": 5,
       "weekStart": ""
     }
