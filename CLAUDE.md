@@ -295,23 +295,27 @@ Secrets (`hermes-secrets`) come from Azure Key Vault: `hermes-openrouter-api-key
 `hermes-astra-session-secret`. `hermes-webui-password` still exists in the vault but is no longer
 referenced by the ExternalSecret.
 
-## TerpTurnpike Scraper
+## TerpTurnpike
 
-`workloads/terpturnpike/` (app `terpturnpike`, namespace `terpturnpike`) runs the dispensary menu
-scraper from `slamanna212/TerpTurnpike` (`apps/scraper`). It only makes outbound requests and POSTs
-diffs to `https://ingest.terpturnpike.com`; nothing inbound except Prometheus on `:9464`. Alerts and
-the dashboard are in `manifests/terpturnpike/`, both in namespace `monitoring`. The source of truth
-for these files is `deploy/homelab-argocd/` in the TerpTurnpike repo. Change them there and copy them
-here.
+`workloads/terpturnpike/` (app `terpturnpike`, namespace `terpturnpike`) runs the whole
+`slamanna212/TerpTurnpike` backend: the scraper, the `schedule`, `ingest`, `render`, `publish`,
+`notify` and `api` roles (`runtime-roles.yaml`), and the CNPG database `terpturnpike-db` (primary plus
+one standby). The public site is a Cloudflare Worker that reads pages from R2 and reaches `terp-api`
+through the shared cluster tunnel. Alerts and the dashboard are in `manifests/terpturnpike/`, both in
+namespace `monitoring`. The source of truth for these files is `deploy/homelab-argocd/` in the
+TerpTurnpike repo. Change them there and copy them here.
 
-- **One replica, `Recreate`, never a VPN.** It owns per-host rate limits, circuit breakers and a
+- **Scraper: one replica, `Recreate`, never a VPN.** It owns per-host rate limits, circuit breakers and a
   ReadWriteOnce SQLite PVC. VPN exits get 403s like datacenter IPs.
-- **Image bumps are by hand.** `ghcr.io/slamanna212/terpturnpike-scraper:sha-<12-char commit>` is
-  private and Renovate can't order sha tags. Bump the tag in **both** `deployment.yaml` and
-  `cronjob-refresh-keys.yaml`. `terp-ghcr-pull` comes from Key Vault `terp-ghcr-pull-token`, a
-  classic PAT with only `read:packages`.
-- **Secrets** (`terp-scraper-secrets`): Key Vault `terp-ingest-token`, `terp-r2-access-key-id`,
-  `terp-r2-secret`, `terp-llm-api-key`. The pod won't start until they exist.
+- **Image bumps are by hand.** Every role uses `ghcr.io/slamanna212/terpturnpike-runtime:sha-<12-char commit>`,
+  pinned once under `images:` in `kustomization.yaml`. It is private and Renovate can't order sha tags.
+  `terp-ghcr-pull` comes from Key Vault `terp-ghcr-pull-token`, a classic PAT with only `read:packages`.
+- **Database changes restart the database.** Changing `cnpg-cluster.yaml` parameters rolls both instances
+  and switches the primary. Avoid pushing them around the 02:30 UTC backup.
+- **Database backup** is the `terpturnpike-db-dump` PreBackupPod, not a CNPG annotation. A successful k8up
+  job does not prove a dump exists: look for a `.dump` path in
+  `kubectl -n terpturnpike get snapshots.k8up.io -o wide`.
+- **Secrets** come from Key Vault through the `external-secret*.yaml` files. Pods won't start until they exist.
 
 ## Traefik Entrypoints & UI Access
 
