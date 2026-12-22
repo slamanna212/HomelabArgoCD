@@ -1,14 +1,17 @@
-# TerpTurnpike's Postgres: one instance, because Longhorn already replicates the volume. Same
-# pattern as MatchExec (workloads/matchexec/cnpg-cluster.yaml).
+# TerpTurnpike's Postgres: a primary and one streaming standby on different nodes. CNPG replicates
+# the data and fails over automatically, so each Longhorn volume keeps a single local copy
+# (storage-class.yaml): two copies of the data in total.
 #
 # CloudNativePG creates the Secret terpturnpike-db-app (key `uri`, pointing at the read-write
 # Service terpturnpike-db-rw) for the owner role `terp_owner`; the migration Job uses it.
 #
-# k8up annotations (applied by CNPG to the instance pod AND its PVC):
-#   - backupcommand / file-extension / backupcommand-container: k8up execs pg_dump in the pod and
-#     stores the dump, so the database gets a real logical backup every night.
-#   - k8up.io/backup: "false" keeps k8up off the PVC: a file-level copy of a live PGDATA is not
-#     consistent. The Schedule lives in k8up-backup.yaml.
+# Replication is asynchronous: losing the standby never blocks writes, but an unplanned failover can
+# lose the last moments of writes.
+#
+# Backups: prebackuppod-db.yaml dumps the database once per night through the read-write Service.
+# Do not add a k8up backupcommand annotation here: k8up would run it in both instances.
+# k8up.io/backup: "false" keeps k8up off the PVCs, because a file-level copy of a live PGDATA is not
+# consistent.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -18,7 +21,27 @@ metadata:
     # Before the migration Job (wave -1) and the workloads (wave 0).
     argocd.argoproj.io/sync-wave: "-2"
 spec:
-  instances: 1
+  instances: 2
+  # Never two instances on one node. work01 is the fastest node and work04 has the most memory after
+  # it; work03 is the fallback, so a lost standby can be re-created while another node is down.
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [slama-read-k8work01v]
+        - weight: 50
+          preference:
+            matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [slama-read-k8work04v]
   # Pinned PostgreSQL 18.4, same as MatchExec. Bump deliberately (a major change needs pg_upgrade).
   imageName: ghcr.io/cloudnative-pg/postgresql:18.4
   bootstrap:
@@ -34,19 +57,28 @@ spec:
     parameters:
       timezone: "UTC"
       log_timezone: "UTC"
+      # A standby that is down holds WAL on the primary through its replication slot. Cap it so it
+      # cannot fill the shared data/WAL volume; past the cap the standby must be re-created.
+      max_slot_wal_keep_size: "4GB"
+      # Default is 128MB. A quarter of the memory limit; changing it restarts the instance.
+      shared_buffers: "512MB"
+      # What the planner may assume is cached, by shared_buffers and the page cache together.
+      effective_cache_size: "1536MB"
   storage:
-    # The three D1 databases were 361 MB together on 2026-12-21. Longhorn can expand this online.
-    size: 10Gi
-    storageClass: longhorn
+    # The three D1 databases were 361 MB together on 2026-12-21. 1.8 GB in Postgres on 2026-12-22.
+    size: 15Gi
+    storageClass: longhorn-single-local
+    # Size and class apply to new instances only. The original terpturnpike-db-1 volume
+    # (10Gi, class longhorn) has three copies, one of them on a SATA disk, so that instance is
+    # replaced instead of expanded (deploy/homelab-argocd/README.md in the TerpTurnpike repo). Remove this
+    # line afterwards so later size increases expand the volumes in place.
+    resizeInUseVolumes: false
   resources:
     requests:
       cpu: 250m
-      memory: 512Mi
+      memory: 1Gi
     limits:
       memory: 2Gi
   inheritedMetadata:
     annotations:
-      k8up.io/backupcommand: "sh -c 'pg_dump --clean --if-exists -Fc terpturnpike'"
-      k8up.io/file-extension: ".dump"
-      k8up.io/backupcommand-container: postgres
       k8up.io/backup: "false"

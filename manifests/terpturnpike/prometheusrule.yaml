@@ -7,8 +7,8 @@
 # Application does not create the terpturnpike namespace: on the first sync the namespace may not
 # exist yet. Alerts still carry namespace="terpturnpike" from the scraped series.
 #
-# Phase 1 platform alerts (KUBERNETES_MIGRATION_PLAN §10/§11): CloudNativePG `terpturnpike-db` (one
-# instance, owned PodMonitor `terpturnpike-db`) and
+# Phase 1 platform alerts (KUBERNETES_MIGRATION_PLAN §10/§11): CloudNativePG `terpturnpike-db` (two
+# instances, owned PodMonitor `terpturnpike-db`) and
 # k8up nightly backups (Schedule `terpturnpike-backup`).
 #
 # Job labels: Prometheus Operator defaults to <namespace>/<PodMonitor name>. CNPG's owned PodMonitor
@@ -18,8 +18,8 @@
 # (only `cnpg_collector_*` metrics such as `cnpg_collector_up` do), so queries filter by
 # job/namespace instead.
 #
-# k8up backup RPO deviation: the owner chose a nightly `pg_dump` to B2 through k8up
-# annotations on the CNPG instance (as MatchExec does) instead of continuous WAL archival/Barman; the decision is recorded
+# k8up backup RPO deviation: the owner chose a nightly `pg_dump` to B2 through one
+# k8up PreBackupPod (terpturnpike-db-dump) instead of continuous WAL archival/Barman; the decision is recorded
 # in docs/migration/release.md. The
 # `terpturnpike-backup` Schedule runs daily at 02:30 UTC, so the data-loss window is up to ~26h,
 # not the plan §4 <=5-minute RPO. TerpBackupStale therefore uses a 26h window; do not lower it to a
@@ -316,6 +316,26 @@ spec:
             summary: "TerpTurnpike Postgres has no reachable metrics target"
             description: "Prometheus has had no healthy terpturnpike-db instance scrape for 5 minutes, or the terpturnpike-db PodMonitor is missing. The database is down or unmonitored; check the CNPG Cluster, its pods and the PodMonitor (job terpturnpike/terpturnpike-db)."
 
+        - alert: TerpDbReplicationLag
+          expr: max by (namespace, job) (cnpg_pg_replication_lag{job="terpturnpike/terpturnpike-db"}) > 60
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike Postgres replication lag exceeds 60 seconds"
+            description: "A terpturnpike-db standby is replaying more than 60 seconds behind the primary. A failover now would lose the unapplied writes. Check the network between the nodes, node I/O and the standby logs."
+
+        - alert: TerpDbRedundancyLost
+          expr: max by (namespace, job) (cnpg_pg_replication_streaming_replicas{job="terpturnpike/terpturnpike-db"}) < 1
+          for: 10m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike Postgres has no streaming standby"
+            description: "The primary has had no streaming standby for 10 minutes. Writes continue, but there is one copy of the data and no automatic failover. Check the CNPG Cluster status, the standby pod and its volume, and the replication slots."
+
         - alert: TerpDbStorageUsageHigh
           expr: |
             max by (namespace, persistentvolumeclaim) (
@@ -357,7 +377,7 @@ spec:
             app: terpturnpike
           annotations:
             summary: "A TerpTurnpike nightly k8up backup failed"
-            description: "k8up recorded a failed backup job for terpturnpike in the last 30 minutes. The next successful nightly pg_dump is the only automatic recovery point; check the k8up backup pod logs, B2 credentials and the pg_dump that k8up runs in the terpturnpike-db-1 pod."
+            description: "k8up recorded a failed backup job for terpturnpike in the last 30 minutes. The next successful nightly pg_dump is the only automatic recovery point; check the k8up backup pod logs, B2 credentials and the terpturnpike-db-dump PreBackupPod that runs pg_dump."
 
         - alert: TerpBackupStale
           expr: |

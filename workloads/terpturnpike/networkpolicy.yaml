@@ -46,7 +46,6 @@ spec:
         values:
           - terp-scraper
           - terp-schedule
-          - terp-scrape
           - terp-ingest
           - terp-render
           - terp-publish
@@ -85,7 +84,7 @@ spec:
         - protocol: TCP
           port: 8080
 ---
-# CloudNativePG cluster `terpturnpike-db`: one instance; pods in this namespace reach it on 5432
+# CloudNativePG cluster `terpturnpike-db`: two instances; pods in this namespace reach it on 5432
 # (and the instance-manager status port 8000); the CNPG operator
 # (namespace cnpg-system, app.kubernetes.io/name: cloudnative-pg) reaches 5432 and 8000. Prometheus
 # scrapes the exporter sidecar on 9187 for the CNPG PodMonitor (plan §10).
@@ -132,10 +131,9 @@ spec:
         - protocol: TCP
           port: 9187
 ---
-# Egress denial is scoped to future runtime role pods (app: terp-<role>), not the whole namespace.
-# The deployed terp-scraper pod, k8up Job pods and CNPG instance pods do not
-# carry these labels and keep their existing egress (scrape internet, k8up B2, CNPG replication
-# and backup) until they are migrated explicitly.
+# Egress denial is scoped to the runtime role pods, not the whole namespace. The `scrape` role's pod is
+# labelled terp-scraper. k8up Job pods and CNPG instance pods do not carry these labels and keep their
+# existing egress (k8up B2, CNPG replication and backup).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -148,7 +146,7 @@ spec:
         operator: In
         values:
           - terp-schedule
-          - terp-scrape
+          - terp-scraper
           - terp-ingest
           - terp-render
           - terp-publish
@@ -169,7 +167,7 @@ spec:
         operator: In
         values:
           - terp-schedule
-          - terp-scrape
+          - terp-scraper
           - terp-ingest
           - terp-render
           - terp-publish
@@ -200,7 +198,7 @@ spec:
         operator: In
         values:
           - terp-schedule
-          - terp-scrape
+          - terp-scraper
           - terp-ingest
           - terp-render
           - terp-publish
@@ -226,7 +224,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app: terp-scrape
+      app: terp-scraper
   policyTypes: [Egress]
   egress:
     - to:

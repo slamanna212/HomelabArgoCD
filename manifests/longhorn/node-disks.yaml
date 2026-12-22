@@ -16,7 +16,7 @@ spec:
       # 2026-12-21: was 41.41 GiB. CNPG terp-db needs 30Gi single-local volumes on
       # both non-primary workers; this reservation left <30Gi schedulable.
       storageReserved: 10737418240
-      tags: []
+      tags: ["nvme"]
     # 2026-09-17: draining this disk. /dev/sdb (confirmed on the node with
     # `findmnt -no SOURCE /var/lib/longhorn-sata`) shows sustained write-latency
     # degradation: /proc/diskstats sampling over 30s gave ~114 writes against
@@ -47,7 +47,7 @@ spec:
       path: /var/lib/longhorn
       allowScheduling: true
       storageReserved: 29581587251
-      tags: []
+      tags: ["nvme"]
     longhorn-sata:
       path: /var/lib/longhorn-sata
       allowScheduling: true
@@ -68,7 +68,7 @@ spec:
       # 2026-12-21: was 27.55 GiB. CNPG terp-db needs 30Gi single-local volumes on
       # both non-primary workers; this reservation left <30Gi schedulable.
       storageReserved: 10737418240
-      tags: []
+      tags: ["nvme"]
     longhorn-sata:
       path: /var/lib/longhorn-sata
       allowScheduling: true

@@ -1,0 +1,18 @@
+# Single-copy Longhorn class for the CNPG cluster terpturnpike-db. CNPG already replicates the
+# database, so Longhorn must not replicate each volume again. strict-local keeps the copy on the
+# node that runs the instance; WaitForFirstConsumer creates the volume after the pod is scheduled.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-single-local
+  annotations:
+    # Before the Cluster (wave -2).
+    argocd.argoproj.io/sync-wave: "-3"
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  numberOfReplicas: "1"
+  dataLocality: "strict-local"
+  # NVMe only. The tag is set per disk in HomelabArgoCD manifests/longhorn/node-disks.yaml.
+  diskSelector: "nvme"

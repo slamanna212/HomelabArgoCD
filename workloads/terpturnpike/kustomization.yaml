@@ -17,6 +17,8 @@ resources:
   - external-secret-mail-relay.yaml
   - external-secret-publish.yaml
   - k8up-backup.yaml
+  - prebackuppod-db.yaml
+  - storage-class.yaml
   - cnpg-cluster.yaml
   - migrate-job.yaml
   - deployment.yaml

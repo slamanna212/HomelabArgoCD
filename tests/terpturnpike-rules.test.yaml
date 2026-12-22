@@ -159,6 +159,48 @@ tests:
         alertname: TerpDbDown
         exp_alerts: []
 
+  # CNPG: standby replay lag above 60s for 5m -> warning; low lag -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_pg_replication_lag{job="terpturnpike/terpturnpike-db", namespace="terpturnpike", pod="terpturnpike-db-2"}'
+        values: "0x5 120x20 0x15"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TerpDbReplicationLag
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: TerpDbReplicationLag
+        exp_alerts:
+          - exp_labels:
+              { namespace: terpturnpike, job: terpturnpike/terpturnpike-db, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike Postgres replication lag exceeds 60 seconds"
+              description: "A terpturnpike-db standby is replaying more than 60 seconds behind the primary. A failover now would lose the unapplied writes. Check the network between the nodes, node I/O and the standby logs."
+      - eval_time: 35m
+        alertname: TerpDbReplicationLag
+        exp_alerts: []
+
+  # CNPG: the only standby stops streaming for 10m -> warning; it returns -> recovers.
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_pg_replication_streaming_replicas{job="terpturnpike/terpturnpike-db", namespace="terpturnpike", pod="terpturnpike-db-1"}'
+        values: "1x5 0x20 1x15"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TerpDbRedundancyLost
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TerpDbRedundancyLost
+        exp_alerts:
+          - exp_labels:
+              { namespace: terpturnpike, job: terpturnpike/terpturnpike-db, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike Postgres has no streaming standby"
+              description: "The primary has had no streaming standby for 10 minutes. Writes continue, but there is one copy of the data and no automatic failover. Check the CNPG Cluster status, the standby pod and its volume, and the replication slots."
+      - eval_time: 35m
+        alertname: TerpDbRedundancyLost
+        exp_alerts: []
+
   # CNPG: a terpturnpike-db PVC crosses 85% for 10m -> warning; drops back -> recovers.
   - interval: 1m
     input_series:
@@ -222,7 +264,7 @@ tests:
           - exp_labels: { namespace: terpturnpike, severity: warning, app: terpturnpike }
             exp_annotations:
               summary: "A TerpTurnpike nightly k8up backup failed"
-              description: "k8up recorded a failed backup job for terpturnpike in the last 30 minutes. The next successful nightly pg_dump is the only automatic recovery point; check the k8up backup pod logs, B2 credentials and the pg_dump that k8up runs in the terpturnpike-db-1 pod."
+              description: "k8up recorded a failed backup job for terpturnpike in the last 30 minutes. The next successful nightly pg_dump is the only automatic recovery point; check the k8up backup pod logs, B2 credentials and the terpturnpike-db-dump PreBackupPod that runs pg_dump."
       - eval_time: 60m
         alertname: TerpBackupFailed
         exp_alerts: []
