@@ -172,7 +172,12 @@ tests:
         alertname: TerpDbReplicationLag
         exp_alerts:
           - exp_labels:
-              { namespace: terpturnpike, job: terpturnpike/terpturnpike-db, severity: warning, app: terpturnpike }
+              {
+                namespace: terpturnpike,
+                job: terpturnpike/terpturnpike-db,
+                severity: warning,
+                app: terpturnpike,
+              }
             exp_annotations:
               summary: "TerpTurnpike Postgres replication lag exceeds 60 seconds"
               description: "A terpturnpike-db standby is replaying more than 60 seconds behind the primary. A failover now would lose the unapplied writes. Check the network between the nodes, node I/O and the standby logs."
@@ -193,7 +198,12 @@ tests:
         alertname: TerpDbRedundancyLost
         exp_alerts:
           - exp_labels:
-              { namespace: terpturnpike, job: terpturnpike/terpturnpike-db, severity: warning, app: terpturnpike }
+              {
+                namespace: terpturnpike,
+                job: terpturnpike/terpturnpike-db,
+                severity: warning,
+                app: terpturnpike,
+              }
             exp_annotations:
               summary: "TerpTurnpike Postgres has no streaming standby"
               description: "The primary has had no streaming standby for 10 minutes. Writes continue, but there is one copy of the data and no automatic failover. Check the CNPG Cluster status, the standby pod and its volume, and the replication slots."
