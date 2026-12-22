@@ -68,11 +68,7 @@ spec:
     # The three D1 databases were 361 MB together on 2026-12-21. 1.8 GB in Postgres on 2026-12-22.
     size: 15Gi
     storageClass: longhorn-single-local
-    # Size and class apply to new instances only. The original terpturnpike-db-1 volume
-    # (10Gi, class longhorn) has three copies, one of them on a SATA disk, so that instance is
-    # replaced instead of expanded (deploy/homelab-argocd/README.md in the TerpTurnpike repo). Remove this
-    # line afterwards so later size increases expand the volumes in place.
-    resizeInUseVolumes: false
+    # Raising this expands both volumes in place. It cannot be lowered.
   resources:
     requests:
       cpu: 250m
