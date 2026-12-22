@@ -12,9 +12,6 @@ spec:
   backupCommand: sh -c 'pg_dump --clean --if-exists --format=custom "$PGURI"'
   fileExtension: .dump
   pod:
-    metadata:
-      labels:
-        app: terpturnpike-db-dump
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
