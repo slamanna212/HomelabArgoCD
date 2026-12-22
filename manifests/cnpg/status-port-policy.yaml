@@ -1,0 +1,32 @@
+# Lets the Kubernetes API server reach the status port (8000) of every CloudNativePG instance.
+#
+# `kubectl cnpg status` asks each instance for its details through the API server's pod proxy. That
+# traffic comes from a control-plane node, not from a pod, so the per-namespace NetworkPolicies
+# (podSelector / namespaceSelector) cannot allow it and the command reports ServiceUnavailable.
+#
+# Applies to every current and future CNPG cluster through the label the operator sets on its pods.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: cnpg-status-from-api-server
+spec:
+  description: API server to CloudNativePG instance status port
+  endpointSelector:
+    matchExpressions:
+      - key: cnpg.io/cluster
+        operator: Exists
+  # Only add access. Without this, a database in a namespace that has no policy of its own would
+  # start refusing all other incoming traffic, including its application's.
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # Cilium can identify control-plane traffic as either one, depending on the source address.
+    # remote-node covers cluster nodes only, not pods.
+    - fromEntities:
+        - kube-apiserver
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
