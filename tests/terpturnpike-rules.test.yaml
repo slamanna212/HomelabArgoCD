@@ -119,9 +119,9 @@ tests:
   # A stateless runtime role alerts only while its Deployment requests a replica.
   - interval: 1m
     input_series:
-      - series: 'kube_deployment_spec_replicas{namespace="terpturnpike", deployment="terp-rank"}'
+      - series: 'kube_deployment_spec_replicas{namespace="terpturnpike", deployment="terp-render"}'
         values: "0x5 1x20"
-      - series: 'kube_deployment_status_replicas_available{namespace="terpturnpike", deployment="terp-rank"}'
+      - series: 'kube_deployment_status_replicas_available{namespace="terpturnpike", deployment="terp-render"}'
         values: "0x15 1x10"
     alert_rule_test:
       - eval_time: 5m
@@ -131,10 +131,10 @@ tests:
         alertname: TerpRuntimeRoleDown
         exp_alerts:
           - exp_labels:
-              { namespace: terpturnpike, deployment: terp-rank, severity: warning, app: terpturnpike }
+              { namespace: terpturnpike, deployment: terp-render, severity: warning, app: terpturnpike }
             exp_annotations:
-              summary: "TerpTurnpike runtime role terp-rank has no available replica"
-              description: "The Deployment requests a replica but none is available. Check pod status, image pull, configuration and the role logs. Other roles keep serving; recommendation/search partitions and pending jobs may age."
+              summary: "TerpTurnpike runtime role terp-render has no available replica"
+              description: "The Deployment requests a replica but none is available. Check pod status, image pull, configuration and the role logs. Other roles keep serving; pending work may age."
       - eval_time: 20m
         alertname: TerpRuntimeRoleDown
         exp_alerts: []
@@ -280,4 +280,41 @@ tests:
               description: "Prometheus has had no k8up successful-backup series for terpturnpike for 30 minutes. The k8up operator, its ServiceMonitor or the terpturnpike-backup Schedule is missing or broken, so backup success cannot be observed and nightly pg_dump may not be running."
       - eval_time: 55m
         alertname: TerpBackupMetricsMissing
+        exp_alerts: []
+
+  # Runtime roles: a rejected ingest input and failing mail alert, then recover; success stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'terp_ingest_inputs_total{kind="diff", outcome="failed"}'
+        values: "0x5 1x90"
+      - series: 'terp_transactional_mail_total{outcome="failed"}'
+        values: "0x5 1x90"
+      - series: 'terp_transactional_mail_total{outcome="sent"}'
+        values: "0+1x95"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TerpIngestInputsFailing
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: TerpIngestInputsFailing
+        exp_alerts:
+          - exp_labels: { severity: warning, app: terpturnpike, kind: diff }
+            exp_annotations:
+              summary: "TerpTurnpike rejected diff inputs"
+              description: "The ingest role gave up on diff inputs in the last 30 minutes, so those store changes were not applied. See error_message in ops.ingest_inputs where status = 'failed'."
+      - eval_time: 60m
+        alertname: TerpIngestInputsFailing
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: TerpMailFailing
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TerpMailFailing
+        exp_alerts:
+          - exp_labels: { severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike email is failing"
+              description: "Sign-in or alert mail did not go out through relay.terpturnpike.com. Check the terp-notify logs and that MAIL_RELAY_TOKEN matches on the Worker and in Key Vault."
+      - eval_time: 60m
+        alertname: TerpMailFailing
         exp_alerts: []

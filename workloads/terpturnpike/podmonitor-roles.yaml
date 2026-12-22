@@ -14,9 +14,6 @@ spec:
         values:
           - terp-schedule
           - terp-ingest
-          - terp-labs
-          - terp-rank
-          - terp-search
           - terp-render
           - terp-publish
           - terp-notify

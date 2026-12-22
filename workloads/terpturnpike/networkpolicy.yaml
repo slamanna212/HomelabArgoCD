@@ -48,9 +48,6 @@ spec:
           - terp-schedule
           - terp-scrape
           - terp-ingest
-          - terp-labs
-          - terp-rank
-          - terp-search
           - terp-render
           - terp-publish
           - terp-notify
@@ -153,9 +150,6 @@ spec:
           - terp-schedule
           - terp-scrape
           - terp-ingest
-          - terp-labs
-          - terp-rank
-          - terp-search
           - terp-render
           - terp-publish
           - terp-notify
@@ -177,9 +171,6 @@ spec:
           - terp-schedule
           - terp-scrape
           - terp-ingest
-          - terp-labs
-          - terp-rank
-          - terp-search
           - terp-render
           - terp-publish
           - terp-notify
@@ -211,9 +202,6 @@ spec:
           - terp-schedule
           - terp-scrape
           - terp-ingest
-          - terp-labs
-          - terp-rank
-          - terp-search
           - terp-render
           - terp-publish
           - terp-notify

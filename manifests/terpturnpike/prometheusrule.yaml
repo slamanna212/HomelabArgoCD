@@ -190,7 +190,7 @@ spec:
             summary: "TerpTurnpike AI judge hit its daily call cap"
             description: "The AI match judge has used today's LLM_DAILY_CAP. Uncertain pairs wait in the queue (terp_judge_queue_depth) until tomorrow; listings stay published as separate products meanwhile."
 
-    # Empty backlogs report oldest-pending zero. Derived processing has a separate scrape target.
+    # Empty backlogs report oldest-pending zero.
     - name: terpturnpike-processor
       rules:
         - alert: TerpProcessorStalled
@@ -236,7 +236,7 @@ spec:
             description: "Every {{ $labels.kind }} publication has failed or been rejected for 30+ minutes (matches = ingest matches; recommendations / search = R2 objects). The site keeps the previous valid generation; new derived data is not reaching it."
 
         - alert: TerpProcessorRestarting
-          expr: increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", container=~"scraper|schedule|ingest|labs|rank|search|render|publish|notify|api"}[1h]) > 2
+          expr: increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", container=~"scraper|schedule|ingest|render|publish|notify|api"}[1h]) > 2
           for: 5m
           labels:
             severity: warning
@@ -247,16 +247,16 @@ spec:
 
         - alert: TerpRuntimeRoleDown
           expr: |
-            kube_deployment_spec_replicas{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|labs|rank|search|render|publish|notify|api)"} > 0
+            kube_deployment_spec_replicas{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|api)"} > 0
             and on (namespace, deployment)
-            kube_deployment_status_replicas_available{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|labs|rank|search|render|publish|notify|api)"} == 0
+            kube_deployment_status_replicas_available{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|api)"} == 0
           for: 5m
           labels:
             severity: warning
             app: terpturnpike
           annotations:
             summary: "TerpTurnpike runtime role {{ $labels.deployment }} has no available replica"
-            description: "The Deployment requests a replica but none is available. Check pod status, image pull, configuration and the role logs. Other roles keep serving; recommendation/search partitions and pending jobs may age."
+            description: "The Deployment requests a replica but none is available. Check pod status, image pull, configuration and the role logs. Other roles keep serving; pending work may age."
 
         - alert: TerpApiErrors
           expr: |
@@ -279,17 +279,6 @@ spec:
           annotations:
             summary: "TerpTurnpike rejected {{ $labels.kind }} inputs"
             description: "The ingest role gave up on {{ $labels.kind }} inputs in the last 30 minutes, so those store changes were not applied. See error_message in ops.ingest_inputs where status = 'failed'."
-
-        - alert: TerpDerivedErrors
-          expr: |
-            sum by (__name__) (increase({__name__=~"terp_(rank|search|labs)_products_total", outcome="error"}[30m])) > 20
-          for: 30m
-          labels:
-            severity: warning
-            app: terpturnpike
-          annotations:
-            summary: "TerpTurnpike derived work keeps failing"
-            description: "The rank, search or labs role is failing products repeatedly. See last_error in ops.rank_work, ops.search_work or ops.lab_work."
 
         - alert: TerpPublicationBehind
           expr: max(terp_render_overdue_seconds) > 7200 or max(terp_publish_overdue_seconds) > 7200
