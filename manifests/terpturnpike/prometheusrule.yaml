@@ -65,7 +65,7 @@ spec:
     - name: terpturnpike-stores
       rules:
         - alert: TerpStoreStale
-          expr: (time() - terp_store_last_success_timestamp_seconds) > 3 * terp_store_refresh_interval_seconds
+          expr: (time() - max by (store, store_name, platform) (terp_store_last_success_timestamp_seconds)) > 3 * max by (store, store_name, platform) (terp_store_refresh_interval_seconds)
           for: 5m
           labels:
             severity: warning
@@ -177,6 +177,58 @@ spec:
           annotations:
             summary: "TerpTurnpike AI judge hit its daily call cap"
             description: "The AI match judge has used today's LLM_DAILY_CAP. Uncertain pairs wait in the queue (terp_judge_queue_depth) until tomorrow; listings stay published as separate products meanwhile."
+
+    - name: terpturnpike-hosts-and-freshness
+      rules:
+        - alert: TerpHostBacklog
+          expr: sum by (host, purpose) (terp_host_queue_depth) >= 5
+          for: 15m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "Queue persists on {{ $labels.host }} for {{ $labels.purpose }}"
+            description: "Check pacing, cooldown and queue wait before adding traffic."
+
+        - alert: TerpHostBusy
+          expr: max by (host) (avg_over_time(terp_host_busy[15m])) > 0.70
+          for: 15m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "High sampled transport occupancy on {{ $labels.host }}"
+            description: "Check request mix and transport latency. Hold expansion until capacity recovers."
+
+        - alert: TerpHostRateLimited
+          expr: sum by (host, purpose) (increase(terp_http_attempts_total{status="429",purpose!="registry"}[15m])) > 0
+          for: 1m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "HTTP 429 on {{ $labels.host }} for {{ $labels.purpose }}"
+            description: "Inspect retries and cooldowns, including intermediate transport attempts. Reduce traffic rather than increasing concurrency."
+
+        - alert: TerpStoreCompleteStale
+          expr: (time() - max by (store, store_name, platform) (terp_store_last_complete_timestamp_seconds)) > 3 * max by (store, store_name, platform) (terp_store_refresh_interval_seconds)
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.store_name }} has no recent complete menu"
+            description: "Check incomplete refresh reasons and pagination retries for {{ $labels.store }} on {{ $labels.platform }}. A tolerated refresh may still omit deals."
+
+        - alert: TerpStoreRepeatedIncomplete
+          expr: sum by (store, store_name, platform) (increase(terp_store_incomplete_total[2h])) >= 3
+          for: 5m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "Repeated incomplete refreshes at {{ $labels.store_name }}"
+            description: "Check reasons and pagination stability for {{ $labels.store }} on {{ $labels.platform }}, even if no complete menu has been recorded."
 
     # Empty backlogs report oldest-pending zero.
     - name: terpturnpike-processor
