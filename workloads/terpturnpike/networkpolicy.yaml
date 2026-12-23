@@ -50,6 +50,7 @@ spec:
           - terp-render
           - terp-publish
           - terp-notify
+          - terp-recommend
           - terp-api
   policyTypes: [Ingress]
   ingress:
@@ -151,6 +152,7 @@ spec:
           - terp-render
           - terp-publish
           - terp-notify
+          - terp-recommend
           - terp-api
   policyTypes: [Egress]
 ---
@@ -172,6 +174,7 @@ spec:
           - terp-render
           - terp-publish
           - terp-notify
+          - terp-recommend
           - terp-api
   policyTypes: [Egress]
   egress:
@@ -203,6 +206,7 @@ spec:
           - terp-render
           - terp-publish
           - terp-notify
+          - terp-recommend
           - terp-api
   policyTypes: [Egress]
   egress:

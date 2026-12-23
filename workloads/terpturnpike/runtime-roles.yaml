@@ -436,6 +436,94 @@ spec:
           emptyDir:
             sizeLimit: 64Mi
 ---
+# Cart builder (docs/plan-addenda.md A8). Stateless, reads and writes PostgreSQL only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: terp-recommend
+  namespace: terpturnpike
+  labels:
+    app: terp-recommend
+spec:
+  # Scale by editing this number: every pod takes builds from the same queue. See README.md.
+  replicas: 2
+  selector:
+    matchLabels:
+      app: terp-recommend
+  template:
+    metadata:
+      labels:
+        app: terp-recommend
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: terp-ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: recommend
+          image: ghcr.io/slamanna212/terpturnpike-runtime:sha-4fd50d2cc19d
+          imagePullPolicy: IfNotPresent
+          args: ["dist/main.js", "recommend"]
+          envFrom:
+            - configMapRef:
+                name: terp-scraper-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: terpturnpike-db-app
+                  key: uri
+            - name: METRICS_PORT
+              value: "9464"
+          ports:
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: metrics
+            periodSeconds: 15
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 384Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:

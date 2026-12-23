@@ -17,6 +17,7 @@ spec:
           - terp-render
           - terp-publish
           - terp-notify
+          - terp-recommend
           - terp-api
   namespaceSelector:
     matchNames:

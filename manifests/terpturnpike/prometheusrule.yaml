@@ -129,7 +129,7 @@ spec:
             description: "The scraper stopped calling {{ $labels.platform }} after repeated failures. While open, one canary store probes every few minutes, so 15 minutes of open means those probes keep failing and every {{ $labels.platform }} store is going stale. Check terp_circuit_probe_total (result=error), 403s/challenges (terp_block_events_total) and whether the home IP is being blocked."
 
         - alert: TerpBlockRateHigh
-          expr: sum by (platform) (increase(terp_block_events_total[1h])) > 10
+          expr: sum by (platform) (increase(terp_block_events_total{purpose!="registry"}[1h])) > 10
           for: 15m
           labels:
             severity: warning
@@ -139,7 +139,7 @@ spec:
             description: "{{ $value | humanize }} blocks (403 / 429 / challenge) from {{ $labels.platform }} in the last hour, even if refreshes still succeed. Consider longer intervals for {{ $labels.platform }} before it escalates to a full block."
 
         - alert: TerpTransportExhausted
-          expr: sum by (platform) (increase(terp_transport_exhausted_total[30m])) > 0
+          expr: sum by (platform) (increase(terp_transport_exhausted_total{purpose!="registry"}[30m])) > 0
           for: 5m
           labels:
             severity: warning
@@ -224,7 +224,7 @@ spec:
             description: "Every {{ $labels.kind }} publication has failed or been rejected for 30+ minutes (matches = ingest matches; recommendations / search = R2 objects). The site keeps the previous valid generation; new derived data is not reaching it."
 
         - alert: TerpProcessorRestarting
-          expr: increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", container=~"scraper|schedule|ingest|render|publish|notify|api"}[1h]) > 2
+          expr: increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", container=~"scraper|schedule|ingest|render|publish|notify|recommend|api"}[1h]) > 2
           for: 5m
           labels:
             severity: warning
@@ -235,9 +235,9 @@ spec:
 
         - alert: TerpRuntimeRoleDown
           expr: |
-            kube_deployment_spec_replicas{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|api)"} > 0
+            kube_deployment_spec_replicas{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|recommend|api)"} > 0
             and on (namespace, deployment)
-            kube_deployment_status_replicas_available{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|api)"} == 0
+            kube_deployment_status_replicas_available{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|recommend|api)"} == 0
           for: 5m
           labels:
             severity: warning
@@ -289,6 +289,16 @@ spec:
           annotations:
             summary: "TerpTurnpike email is failing"
             description: "Sign-in or alert mail did not go out through relay.terpturnpike.com. Check the terp-notify logs and that MAIL_RELAY_TOKEN matches on the Worker and in Key Vault."
+
+        - alert: TerpCartBuildsFailing
+          expr: sum(increase(terp_cart_builds_total{outcome=~"failed|expired"}[15m])) > 0
+          for: 1m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "TerpTurnpike cart builds are failing"
+            description: "The cart builder gave up on a request after its retries, or none of its pods finished one within five minutes. Check the terp-recommend logs and the database."
 
     # Single-instance CloudNativePG cluster `terpturnpike-db`. PodMonitor `terpturnpike-db` scrapes the
     # instance exporter on port 9187 as job terpturnpike/terpturnpike-db.

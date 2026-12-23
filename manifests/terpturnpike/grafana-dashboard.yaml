@@ -309,14 +309,14 @@ data:
           "id": 8,
           "type": "stat",
           "title": "Blocks (1h)",
-          "description": "",
+          "description": "Blocked platform requests. The registry self-check's storefront probes are left out.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
           "gridPos": {
             "h": 4,
-            "w": 6,
+            "w": 3,
             "x": 12,
             "y": 5
           },
@@ -341,7 +341,68 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(increase(terp_block_events_total[1h])) or vector(0)",
+              "expr": "sum(increase(terp_block_events_total{purpose!=\"registry\"}[1h])) or vector(0)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              }
+            }
+          ]
+        },
+        {
+          "id": 139,
+          "type": "stat",
+          "title": "Transports exhausted (1h)",
+          "description": "Platform requests blocked on every transport rung, without the registry self-check. Any value above 0 is what TerpTransportExhausted fires on.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 3,
+            "x": 15,
+            "y": 5
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(terp_transport_exhausted_total{purpose!=\"registry\"}[1h])) or vector(0)",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -3325,7 +3386,7 @@ data:
           "id": 45,
           "type": "timeseries",
           "title": "Transport blocks by rung",
-          "description": "Cloudflare blocks per transport rung. A rung that keeps taking the blocks is burnt: bump BROWSER_TLS_PROFILE or reorder the ladder. terp_transport_exhausted_total means every rung was blocked.",
+          "description": "Cloudflare blocks per transport rung. A rung that keeps taking the blocks is burnt: bump BROWSER_TLS_PROFILE or reorder the ladder. purpose=registry is the storefront self-check, which no alert counts.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -3367,8 +3428,8 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (rung) (increase(terp_transport_blocks_total[1h]))",
-              "legendFormat": "{{rung}}",
+              "expr": "sum by (rung, host, purpose) (increase(terp_transport_blocks_total[1h])) > 0",
+              "legendFormat": "{{rung}} {{host}} {{purpose}}",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -5703,7 +5764,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max(sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[15m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[15m])))",
+              "expr": "max(sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[15m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[15m])))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -5768,7 +5829,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max(max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}) / max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\", resource=\"memory\"}))",
+              "expr": "max(max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}) / max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\", resource=\"memory\"}))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -5829,7 +5890,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[24h]))",
+              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[24h]))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -6023,7 +6084,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"})",
+              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"})",
               "legendFormat": "working set",
               "datasource": {
                 "type": "prometheus",
@@ -6032,7 +6093,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\", resource=\"memory\"})",
+              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\", resource=\"memory\"})",
               "legendFormat": "limit",
               "datasource": {
                 "type": "prometheus",
@@ -6088,7 +6149,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[5m]))",
+              "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[5m]))",
               "legendFormat": "cores used",
               "datasource": {
                 "type": "prometheus",
@@ -6097,7 +6158,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\", resource=\"cpu\"})",
+              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\", resource=\"cpu\"})",
               "legendFormat": "limit",
               "datasource": {
                 "type": "prometheus",
@@ -6106,7 +6167,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[5m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[5m]))",
+              "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[5m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[5m]))",
               "legendFormat": "throttled share",
               "datasource": {
                 "type": "prometheus",
@@ -6357,7 +6418,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|api\"}[1h]))",
+              "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[1h]))",
               "legendFormat": "restarts/h",
               "datasource": {
                 "type": "prometheus",

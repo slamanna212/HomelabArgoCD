@@ -343,6 +343,10 @@ tests:
         values: "0x5 1x90"
       - series: 'terp_transactional_mail_total{outcome="sent"}'
         values: "0+1x95"
+      - series: 'terp_cart_builds_total{outcome="failed"}'
+        values: "0x5 1x90"
+      - series: 'terp_cart_builds_total{outcome="complete"}'
+        values: "0+1x95"
     alert_rule_test:
       - eval_time: 4m
         alertname: TerpIngestInputsFailing
@@ -369,4 +373,44 @@ tests:
               description: "Sign-in or alert mail did not go out through relay.terpturnpike.com. Check the terp-notify logs and that MAIL_RELAY_TOKEN matches on the Worker and in Key Vault."
       - eval_time: 60m
         alertname: TerpMailFailing
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: TerpCartBuildsFailing
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TerpCartBuildsFailing
+        exp_alerts:
+          - exp_labels: { severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike cart builds are failing"
+              description: "The cart builder gave up on a request after its retries, or none of its pods finished one within five minutes. Check the terp-recommend logs and the database."
+      - eval_time: 60m
+        alertname: TerpCartBuildsFailing
+        exp_alerts: []
+
+  # Blocks met by the registry self-check never alert; an exhausted scrape ladder does, then recovers.
+  - interval: 1m
+    input_series:
+      - series: 'terp_transport_exhausted_total{platform="jane",host="risecannabis.com",purpose="registry"}'
+        values: "0+1x120"
+      - series: 'terp_block_events_total{platform="jane",kind="challenge",purpose="registry"}'
+        values: "0+1x120"
+      - series: 'terp_transport_exhausted_total{platform="dutchie",host="dutchie.com",purpose="scrape"}'
+        values: "0x30 1x90"
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: TerpTransportExhausted
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: TerpTransportExhausted
+        exp_alerts:
+          - exp_labels: { platform: dutchie, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "every transport on the dutchie ladder is blocked"
+              description: "Browser, Firecrawl and curl all came back blocked for dutchie. Nothing is being fetched from that platform. Compare terp_transport_blocks_total per rung: the top rung is burnt, so either bump BROWSER_TLS_PROFILE or reorder/remove the exhausted rungs."
+      - eval_time: 90m
+        alertname: TerpTransportExhausted
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: TerpBlockRateHigh
         exp_alerts: []

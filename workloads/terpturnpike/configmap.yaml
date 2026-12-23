@@ -28,6 +28,9 @@ data:
   LLM_BASE_URL: "https://api.deepseek.com"
   LLM_MODEL: "deepseek-flash"
   LLM_DAILY_CAP: "500"
+  # Product descriptions use the same model and key under their own daily cap (~10 texts per call). At the
+  # cap, or with LLM_MODEL empty, new texts wait unshown. "0" leaves only the rules.
+  DESCRIPTION_LLM_DAILY_CAP: "200"
   # Platforms fetched through impit with a real Chrome TLS/HTTP2 fingerprint (apps/scraper/src/browser-fetch.ts).
   # Jane's search API and api.dutchie.com are behind Cloudflare, which blocks Node's own fetch fingerprint
   # with a 403 even from the home IP. Comma-separated platforms; empty = every platform uses Node's fetch.
@@ -48,9 +51,14 @@ data:
   # noticed in minutes instead of after the whole pause; a longer server retry-after wins.
   BREAKER_PROBE_SEC: "300"
   BREAKER_MAX_OPEN_MIN: "60"
+  # Overnight refreshes: between these New York hours no store refreshes more often than
+  # OVERNIGHT_INTERVAL_MIN (menus barely change while stores are closed). "0" keeps the daytime rate.
+  OVERNIGHT_HOURS: "22-8"
+  OVERNIGHT_INTERVAL_MIN: "60"
   # Registry self-check: every store's own storefront is re-read this often and checked for the store it
   # should describe (dead endpoints and migrated ids show up here before they show up as empty menus).
-  REGISTRY_CHECK_HOURS: "6"
+  # An unreachable or mismatched storefront is re-read hourly.
+  REGISTRY_CHECK_HOURS: "24"
   # P1a: unchanged complete refreshes send a heartbeat instead of the full diff.
   INGEST_HEARTBEAT: "on"
   # P1b: image scoring runs off the refresh path; duplicate proposals go to the existing review queue.
