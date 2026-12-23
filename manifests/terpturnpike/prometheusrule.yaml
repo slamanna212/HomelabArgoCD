@@ -65,7 +65,7 @@ spec:
     - name: terpturnpike-stores
       rules:
         - alert: TerpStoreStale
-          expr: (time() - terp_store_last_success_timestamp_seconds) > 3 * terp_store_refresh_interval_seconds
+          expr: (time() - max by (store, store_name, platform) (terp_store_last_success_timestamp_seconds)) > 3 * max by (store, store_name, platform) (terp_store_refresh_interval_seconds)
           for: 5m
           labels:
             severity: warning
@@ -211,7 +211,7 @@ spec:
             description: "Inspect retries and cooldowns, including intermediate transport attempts. Reduce traffic rather than increasing concurrency."
 
         - alert: TerpStoreCompleteStale
-          expr: (time() - terp_store_last_complete_timestamp_seconds) > 3 * terp_store_refresh_interval_seconds
+          expr: (time() - max by (store, store_name, platform) (terp_store_last_complete_timestamp_seconds)) > 3 * max by (store, store_name, platform) (terp_store_refresh_interval_seconds)
           for: 5m
           labels:
             severity: warning
