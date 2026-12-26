@@ -66,10 +66,12 @@ def test_render():
     assert 'tvg-id="sxm-hits-1"' in out
     assert 'tvg-chno="2"' in out and 'radio="true"' in out
     assert 'group-title="Pop"' in out
-    # One URL per channel and no account segment in it: adding an account must
-    # not change the playlist the Dispatcharr streams are hashed on.
+    # The bare playlist keeps the account-free URL Dispatcharr's streams are
+    # hashed on; /a2/channels.m3u is the same list pinned to account 2.
     assert "http://sxm.dispatcharr.svc.cluster.local:8080/stream/channel-linear/yacht/live.ts?window=90" in out
-    assert "/a1/" not in out and "/a2/" not in out
+    pinned = sxm.render_m3u([FakeChannel("yacht", "14", "Yacht Rock Radio", "Rock")],
+                            base=sxm.BASE + "/a2")
+    assert "/a2/stream/channel-linear/yacht/live.ts?window=90" in pinned, pinned
     assert "Dead Channel" not in out, "unentitled channel leaked into playlist"
     assert out.index("hits-1") < out.index("yacht"), "not sorted by channel number"
     print(out)
@@ -112,6 +114,20 @@ async def test_pool():
     assert again.index == 2, "released session was not reusable"
     await pool.release(again)
 
+    await pool.release(first)
+
+    # A pinned account is used even when it is the later one.
+    slots[0].connected, slots[0].entitled = True, True
+    pinned = await pool.acquire(prefer=2)
+    assert pinned.index == 2, pinned.index
+    await pool.release(pinned)
+    pinned_full = await pool.acquire(prefer=1)
+    assert pinned_full.index == 1
+    spill = await pool.acquire(prefer=1)
+    assert spill.index == 2, "pinned account did not spill when full"
+    await pool.release(pinned_full)
+    await pool.release(spill)
+
     # An unusable account is skipped, not handed out and left to fail.
     slots[0].entitled = False
     skipped = await pool.acquire()
@@ -138,6 +154,8 @@ async def test_http():
     assert "/channels.m3u" in paths and "/healthz" in paths
     assert "/stream/{entity_type}/{entity_id}/live.ts" in paths, "ts route not mounted"
     for index in (1, 2):
+        assert f"/a{index}/channels.m3u" in paths, index
+        assert f"/a{index}/stream/{{entity_type}}/{{entity_id}}/live.ts" in paths, index
         assert f"/a{index}/stream/{{entity_type}}/{{entity_id}}/playlist.m3u8" in paths, index
         assert f"/a{index}/stream/{{entity_type}}/{{entity_id}}/key" in paths, index
 
@@ -153,6 +171,10 @@ async def test_http():
         assert r.status == 200, r.status
         assert 'URI="/a2/stream/channel-linear/hits-1/key"' in await r.text()
 
+        r = await client.get("/a2/channels.m3u")
+        assert r.status == 200, r.status
+        assert "/a2/stream/channel-linear/hits-1/live.ts" in await r.text()
+
         r = await client.get("/healthz")
         assert r.status == 200 and (await r.json())["entitled"] is True
 
@@ -166,6 +188,10 @@ async def test_http():
     # Both unentitled: healthz must fail closed.
     async with TestClient(TestServer(sxm.make_app([FakeClient("sxm-1", entitled=False),
                                                    FakeClient("sxm-2", entitled=False)]))) as client:
+        r = await client.get("/a2/channels.m3u")
+        assert r.status == 200, r.status
+        assert "/a2/stream/channel-linear/hits-1/live.ts" in await r.text()
+
         r = await client.get("/healthz")
         assert r.status == 503, r.status
         assert (await r.json())["entitled"] is False

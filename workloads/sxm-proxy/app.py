@@ -47,7 +47,9 @@ def _positive_int(name: str, default: int) -> int:
 # account; anything above the real allowance gets kicked by the server.
 SESSIONS_PER_ACCOUNT = _positive_int("SXM_SESSIONS_PER_ACCOUNT", 1)
 # How long a viewer waits for a free account before being told to go away.
-ACQUIRE_WAIT = float(os.environ.get("SXM_ACQUIRE_WAIT", "5"))
+# Short on purpose: Dispatcharr gates capacity per M3U account, so a 503 here is
+# the last resort and should reach the client quickly instead of stalling it.
+ACQUIRE_WAIT = float(os.environ.get("SXM_ACQUIRE_WAIT", "2"))
 
 _SAFE = re.compile(r'["\r\n]')
 
@@ -68,8 +70,8 @@ def render_m3u(channels: Iterable, base: str = BASE, window: int = WINDOW) -> st
     """Render the playlist. Channel names stay verbatim so name-matched tools
     (Ticker EPG/now-playing) bind to them.
 
-    One URL per channel, no account in it: /live.ts picks the account at request
-    time, so adding an account never re-hashes the Dispatcharr streams.
+    `base` carries the account's path prefix when the playlist is fetched from
+    /aN/channels.m3u, which pins each stream's URL to that account.
     """
     lines = ["#EXTM3U"]
     playable = [c for c in channels if not c.unentitled]
@@ -175,12 +177,18 @@ class Pool:
                 return slot
         return self.slots[0] if self.slots else None
 
-    async def acquire(self, exclude: Iterable[int] = ()) -> Slot:
+    def ordered(self, prefer: int | None = None) -> list[Slot]:
+        """Slots in preference order, the pinned one (if any) first."""
+        if prefer is None:
+            return list(self.slots)
+        return sorted(self.slots, key=lambda s: (s.index != prefer, s.index))
+
+    async def acquire(self, exclude: Iterable[int] = (), prefer: int | None = None) -> Slot:
         tried = set(exclude)
         deadline = time.monotonic() + self.wait
         while True:
             async with self._lock:
-                for slot in self.slots:
+                for slot in self.ordered(prefer):
                     if self.usable(slot, tried):
                         slot.active += 1
                         return slot
@@ -242,8 +250,8 @@ async def _pump(request: web.Request, slot: Slot, entity_type: str, entity_id: s
     return resp
 
 
-async def stream_ts(request: web.Request) -> web.StreamResponse:
-    """Serve a channel from the first account that can take it."""
+async def stream_ts(request: web.Request, prefer: int | None = None) -> web.StreamResponse:
+    """Serve a channel from the pinned account, else the first one that can take it."""
     entity_type = request.match_info["entity_type"]
     entity_id = request.match_info["entity_id"]
     window = request.query.get("window", str(WINDOW))
@@ -253,7 +261,7 @@ async def stream_ts(request: web.Request) -> web.StreamResponse:
     last_err = ""
     while True:
         try:
-            slot = await pool.acquire(exclude=tried)
+            slot = await pool.acquire(exclude=tried, prefer=prefer)
         except PoolBusy:
             detail = f": {last_err}" if last_err else ""
             LOG.warning("no free SiriusXM session for %s/%s%s", entity_type, entity_id, detail)
@@ -312,9 +320,16 @@ def make_app(clients) -> web.Application:
 
     # Registered before every aiosxm route: their final
     # /stream/{type}/{id}/{segment_file} catch-all would otherwise swallow live.ts.
+    # The bare path prefers account 1; /aN/... pins that account and spills to
+    # the others, which is what makes one playlist per Dispatcharr M3U account
+    # behave as "prefer this one, fall back".
     app.router.add_get("/stream/{entity_type}/{entity_id}/live.ts", stream_ts)
 
     for slot in slots:
+        app.router.add_get(
+            f"{slot.prefix}/stream/{{entity_type}}/{{entity_id}}/live.ts",
+            lambda request, index=slot.index: stream_ts(request, prefer=index),
+        )
         app.router.add_get(f"{slot.prefix}/stream/{{entity_type}}/{{entity_id}}/playlist.m3u8", _playlist_handler(slot))
         for method, path, handler in make_routes(slot.client, prefix=slot.prefix, stream_only=True):
             app.router.add_route(method, path, handler)
@@ -332,20 +347,28 @@ def make_app(clients) -> web.Application:
                 slot.entitled = None
             slot.checked = time.monotonic()
 
-    async def channels_m3u(_: web.Request) -> web.Response:
-        pool: Pool = app["pool"]
+    async def channels(pool: Pool, prefix: str = "") -> web.Response:
         candidates = [s for s in pool.slots if s.connected and s.entitled is not False] or pool.slots
         last: Exception | None = None
         for slot in candidates:
             try:
-                body = render_m3u(await slot.client.get_channels())
+                body = render_m3u(await slot.client.get_channels(), base=f"{BASE}{prefix}")
             except Exception as exc:  # noqa: BLE001 - try the next account
                 last = exc
                 LOG.warning("playlist read failed on %s (%s)", slot.label, exc)
                 continue
-            LOG.info("served playlist: %d channels from %s", body.count("#EXTINF:"), slot.label)
+            LOG.info("served playlist%s: %d channels from %s", prefix, body.count("#EXTINF:"), slot.label)
             return web.Response(text=body, content_type="text/plain")
         raise web.HTTPServiceUnavailable(text=f"no SiriusXM account could serve the catalog: {last}")
+
+    async def channels_m3u(_: web.Request) -> web.Response:
+        return await channels(app["pool"])
+
+    for slot in slots:
+        app.router.add_get(
+            f"{slot.prefix}/channels.m3u",
+            lambda request, prefix=slot.prefix: channels(request.app["pool"], prefix),
+        )
 
     async def healthz(_: web.Request) -> web.Response:
         pool: Pool = app["pool"]
@@ -369,7 +392,7 @@ def make_app(clients) -> web.Application:
 
     async def root(_: web.Request) -> web.Response:
         return web.Response(
-            text="sxm-proxy\n/channels.m3u\n/healthz\n/stream/{type}/{id}/live.ts\n/a{n}/stream/{type}/{id}/playlist.m3u8\n"
+            text="sxm-proxy\n/channels.m3u\n/a{n}/channels.m3u\n/healthz\n/stream/{type}/{id}/live.ts\n"
         )
 
     app.router.add_get("/channels.m3u", channels_m3u)

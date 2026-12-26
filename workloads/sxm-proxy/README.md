@@ -7,10 +7,9 @@ playlist like any other M3U account.
 
 ## Accounts
 
-Accounts are configured in preference order and used round-robin by need, not by
-viewer: **account 1 takes every stream until it is at its session limit**, and
-only then does a request spill to account 2. When both are busy the request gets
-a 503 and Dispatcharr falls back to the channel's next stream (Infinity).
+Accounts are configured in preference order and used by need, not by viewer:
+**account 1 takes every stream until it is at its session limit**, and only then
+does a request spill to account 2.
 
 - `SXM_USERNAME` / `SXM_PASSWORD` — account 1, preferred.
 - `SXM_USERNAME_2` / `SXM_PASSWORD_2` — account 2, spill. `_3`, `_4`, ... extend
@@ -20,16 +19,28 @@ a 503 and Dispatcharr falls back to the channel's next stream (Infinity).
 - `SXM_ACCOUNT_RECHECK` — seconds between entitlement checks and login retries
   for a dead account (default `60`).
 
-Playlist URLs carry no account (`/stream/{type}/{id}/live.ts` picks one at
-request time), so adding an account never re-hashes the Dispatcharr streams. The
-account's own routes are mounted under `/a1`, `/a2`, ... and its playlist points
-the AES key at its own prefix; `live.ts` reads the chosen account's playlist back
-over loopback.
+There is **one playlist per Dispatcharr M3U account**, and that is where the
+preference is expressed: `/channels.m3u` pins every URL to account 1,
+`/a2/channels.m3u` to account 2. Set `max_streams: 1` on each Dispatcharr account
+and add them to a channel in order (proxy 1, proxy 2, then Infinity). Dispatcharr
+skips an account that is at its limit and moves to the next stream, so the
+preference, the spill and the existing Infinity fallback are all Dispatcharr's
+own behaviour — no 503 in the path of a viewer.
+
+A pinned stream (`/a2/.../live.ts`) still spills to the other account if the
+pinned one is unavailable, and the account's own routes live under `/a1`, `/a2`:
+its playlist points the AES key at its own prefix, and `live.ts` reads that
+account's playlist back over loopback.
 
 If a chosen account refuses the tune (ffmpeg dies before its first byte) the
 request is retried on the next account, so a stale or revoked account degrades
 instead of failing the channel. The response is only started once real audio
 exists, so the retry is invisible to the player.
+
+Each M3U account needs a hash key that survives the duplicate: account 1 keeps
+`tvg_id`, account 2 uses `tvg_id,m3u_id` (same `tvg_id`s, distinct identity).
+With a bare `tvg_id` on both, the second refresh would take over the first
+account's stream rows, because `stream_hash` is globally unique.
 
 `app.py` is the source; `configmap-code.yaml` is generated from it (no registry
 image yet). Regenerate after any edit:
@@ -121,10 +132,8 @@ Two consequences of the killswitch, both handled in the manifest:
 - One replica only: a second pod would log every account in twice and burn
   device slots.
 - SiriusXM caps concurrent streams per account. Set `SXM_SESSIONS_PER_ACCOUNT` to
-  the real per-subscription allowance, `max_streams` on the Dispatcharr M3U
-  account to accounts × that allowance (otherwise Dispatcharr refuses the second
-  viewer before it ever reaches the proxy), and keep Channel Shutdown Delay
-  short.
+  the real per-subscription allowance, `max_streams` to that same number on each
+  Dispatcharr M3U account, and keep Channel Shutdown Delay short.
 - Channel names come through verbatim from SiriusXM so name-matched tools
   (Ticker's satellite-radio auto-map + EPG fill) bind to them. `tvg-id` is
   `sxm-<channel id>`.
