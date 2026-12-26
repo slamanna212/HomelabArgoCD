@@ -85,7 +85,8 @@ spec:
             description: "The last {{ $value }} refreshes of {{ $labels.store_name }} ({{ $labels.store }}, {{ $labels.platform }}) failed in a row. Check the scraper logs for store={{ $labels.store }}."
 
         - alert: TerpListingCountAnomaly
-          expr: terp_store_sanity_guard == 1
+          # No deadline (including older scrapers): retain the one-minute fast path.
+          expr: (terp_store_sanity_guard == 1) unless (terp_store_guard_page_at_seconds > 0)
           for: 1m
           labels:
             severity: warning
@@ -93,6 +94,20 @@ spec:
           annotations:
             summary: "{{ $labels.store_name }}: menu shrank or failed part-way; removals withheld"
             description: "The sanity guard tripped for {{ $labels.store_name }} ({{ $labels.store }}, {{ $labels.platform }}): the refresh returned under 70% of the previous listing count or failed part-way. Only new and changed items were sent; nothing was removed from the site."
+
+        # Mutually exclusive with the fast path. No extra minute after the deadline.
+        - alert: TerpListingCountAnomaly
+          expr: |
+            (terp_store_sanity_guard == 1)
+              and (terp_store_guard_page_at_seconds > 0)
+              and (terp_store_guard_page_at_seconds <= time())
+          labels:
+            recovery: trulieve_drift
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "{{ $labels.store_name }}: pagination drift did not recover; removals withheld"
+            description: "Second guarded refresh or ten minutes without recovery for {{ $labels.store }}. Check both walk logs."
 
         - alert: TerpStoreEmpty
           expr: terp_store_listings == 0
