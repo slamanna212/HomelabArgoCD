@@ -1,6 +1,68 @@
 rule_files: [rules.yaml]
 evaluation_interval: 1m
 tests:
+  # A multi-reason run is one strike. Success resets it even within the old 2h window.
+  - interval: 1m
+    input_series:
+      - series: 'terp_store_incomplete_total{store="a",store_name="A",platform="jane",reason="page_failure"}'
+        values: "0 1x40"
+      - series: 'terp_store_incomplete_total{store="a",store_name="A",platform="jane",reason="drop"}'
+        values: "0 1x40"
+      - series: 'terp_store_incomplete_total{store="a",store_name="A",platform="jane",reason="deals_incomplete"}'
+        values: "0 1x40"
+      - series: 'terp_store_consecutive_incomplete{store="a",store_name="A",platform="jane"}'
+        values: "0 1x5 0 1x5 2x5 3x6 0x10"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: TerpStoreRepeatedIncomplete
+        exp_alerts: []
+      - eval_time: 19m
+        alertname: TerpStoreRepeatedIncomplete
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: TerpStoreRepeatedIncomplete
+        exp_alerts:
+          - exp_labels: { store: a, store_name: A, platform: jane, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "Three or more consecutive incomplete refreshes at A"
+              description: "Check pagination, deals and normalization for a on jane. A complete refresh resets the streak."
+      - eval_time: 28m
+        alertname: TerpStoreRepeatedIncomplete
+        exp_alerts: []
+
+  # A delayed retry clears the first guard; a stuck second episode reaches its deadline.
+  - interval: 1m
+    input_series:
+      - series: 'terp_store_sanity_guard{store="b",store_name="B",platform="trulieve"}'
+        values: "1x6 0x2 1x22 0x5"
+      - series: 'terp_store_guard_page_at_seconds{store="b",store_name="B",platform="trulieve"}'
+        values: "1200x6 0x2 1800x22 0x5"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: TerpListingCountAnomaly
+        exp_alerts: []
+      - eval_time: 29m
+        alertname: TerpListingCountAnomaly
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: TerpListingCountAnomaly
+        exp_alerts:
+          - exp_labels:
+              {
+                store: b,
+                store_name: B,
+                platform: trulieve,
+                severity: warning,
+                app: terpturnpike,
+                recovery: near_complete,
+              }
+            exp_annotations:
+              summary: "B: menu recovery deadline exceeded; removals withheld"
+              description: "No complete listing refresh by the recovery deadline for b on trulieve. Check the scheduled retries."
+      - eval_time: 34m
+        alertname: TerpListingCountAnomaly
+        exp_alerts: []
+
   # Stalled: last check stops advancing while the target is up -> fires; resumes -> recovers.
   - interval: 1m
     input_series:

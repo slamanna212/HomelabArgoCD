@@ -102,12 +102,12 @@ spec:
               and (terp_store_guard_page_at_seconds > 0)
               and (terp_store_guard_page_at_seconds <= time())
           labels:
-            recovery: trulieve_drift
+            recovery: near_complete
             severity: warning
             app: terpturnpike
           annotations:
-            summary: "{{ $labels.store_name }}: pagination drift did not recover; removals withheld"
-            description: "Second guarded refresh or ten minutes without recovery for {{ $labels.store }}. Check both walk logs."
+            summary: "{{ $labels.store_name }}: menu recovery deadline exceeded; removals withheld"
+            description: "No complete listing refresh by the recovery deadline for {{ $labels.store }} on {{ $labels.platform }}. Check the scheduled retries."
 
         - alert: TerpStoreEmpty
           expr: terp_store_listings == 0
@@ -236,14 +236,20 @@ spec:
             description: "Check incomplete refresh reasons and pagination retries for {{ $labels.store }} on {{ $labels.platform }}. A tolerated refresh may still omit deals."
 
         - alert: TerpStoreRepeatedIncomplete
-          expr: sum by (store, store_name, platform) (increase(terp_store_incomplete_total[2h])) >= 3
-          for: 5m
+          # Guarded listings have their own bounded deadline. Do not double-page them.
+          expr: |
+            (max by (store, store_name, platform) (terp_store_consecutive_incomplete) >= 3)
+              unless (max by (store, store_name, platform) (terp_store_sanity_guard) == 1)
+            # Keep legacy coverage only for stores not yet exporting the streak.
+            or ((sum by (store, store_name, platform) (increase(terp_store_incomplete_total[2h])) >= 3)
+              unless on (store, store_name, platform) terp_store_consecutive_incomplete)
+          for: 1m
           labels:
             severity: warning
             app: terpturnpike
           annotations:
-            summary: "Repeated incomplete refreshes at {{ $labels.store_name }}"
-            description: "Check reasons and pagination stability for {{ $labels.store }} on {{ $labels.platform }}, even if no complete menu has been recorded."
+            summary: "Three or more consecutive incomplete refreshes at {{ $labels.store_name }}"
+            description: "Check pagination, deals and normalization for {{ $labels.store }} on {{ $labels.platform }}. A complete refresh resets the streak."
 
     # Empty backlogs report oldest-pending zero.
     - name: terpturnpike-processor
