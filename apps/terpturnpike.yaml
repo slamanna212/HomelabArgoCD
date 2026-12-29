@@ -8,9 +8,12 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/slamanna212/HomelabArgoCD.git
-    targetRevision: main
-    path: workloads/terpturnpike
+    # OCI Helm chart in GHCR (public), built by TerpTurnpike's CI from deploy/charts/terpturnpike. It holds all
+    # settings, alerts and the dashboard, and pins the runtime image: change those there, not here.
+    # 1.* installs every release that passed CI. To roll back, set an exact version, e.g. "1.0.330".
+    repoURL: ghcr.io/slamanna212/charts
+    chart: terpturnpike
+    targetRevision: "1.*"
   destination:
     server: https://kubernetes.default.svc
     namespace: terpturnpike
@@ -26,6 +29,12 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true

@@ -297,25 +297,27 @@ referenced by the ExternalSecret.
 
 ## TerpTurnpike
 
-`workloads/terpturnpike/` (app `terpturnpike`, namespace `terpturnpike`) runs the whole
-`slamanna212/TerpTurnpike` backend: the scraper, the `schedule`, `ingest`, `render`, `publish`,
-`notify`, `discord`, `recommend` and `api` roles (`runtime-roles.yaml`, `discord.yaml`), and the CNPG database `terpturnpike-db` (primary plus
-one standby). The public site is a Cloudflare Worker that reads pages from R2 and reaches `terp-api`
-through the shared cluster tunnel. Alerts and the dashboard are in `manifests/terpturnpike/`, both in
-namespace `monitoring`. The source of truth for these files is `deploy/homelab-argocd/` in the
-TerpTurnpike repo. Change them there and copy them here.
+`apps/terpturnpike.yaml` (namespace `terpturnpike`) installs the whole `slamanna212/TerpTurnpike` backend from
+its Helm chart, `ghcr.io/slamanna212/charts/terpturnpike`: the scraper and other runtime roles, the CNPG
+database `terpturnpike-db` (primary plus one standby), secrets references, backups, and the alerts and
+dashboard in namespace `monitoring`. The public site is a Cloudflare Worker that reads pages from R2 and
+reaches `terp-api` through the shared cluster tunnel.
 
-- **Scraper: one replica, `Recreate`, never a VPN.** It owns per-host rate limits, circuit breakers and a
-  ReadWriteOnce SQLite PVC. VPN exits get 403s like datacenter IPs.
-- **Image bumps are by hand.** Every role uses `ghcr.io/slamanna212/terpturnpike-runtime:sha-<12-char commit>`,
-  pinned once under `images:` in `kustomization.yaml`. It is private and Renovate can't order sha tags.
-  `terp-ghcr-pull` comes from Key Vault `terp-ghcr-pull-token`, a classic PAT with only `read:packages`.
-- **Database changes restart the database.** Changing `cnpg-cluster.yaml` parameters rolls both instances
-  and switches the primary. Avoid pushing them around the 02:30 UTC backup.
+**Nothing else about it lives in this repo.** Change it in the TerpTurnpike repo (`deploy/charts/terpturnpike`,
+documented in `deploy/README.md`). A push to its `main` that passes CI publishes a new chart, and Argo CD
+installs it by itself.
+
+- **Never bump its image here.** The chart pins the runtime image. The app follows `1.*`; set an exact
+  `targetRevision` only to roll back.
+- **Scraper: one replica, `Recreate`.** It owns per-host rate limits, circuit breakers and a ReadWriteOnce
+  SQLite PVC.
+- **Argo CD never deletes its data.** The namespace, PVCs, StorageClass and database cluster carry
+  `Prune=false,Delete=false`.
+- **Database changes restart the database.** Avoid them around the 02:30 UTC backup.
 - **Database backup** is the `terpturnpike-db-dump` PreBackupPod, not a CNPG annotation. A successful k8up
   job does not prove a dump exists: look for a `.dump` path in
   `kubectl -n terpturnpike get snapshots.k8up.io -o wide`.
-- **Secrets** come from Key Vault through the `external-secret*.yaml` files. Pods won't start until they exist.
+- **Secrets** come from Key Vault. A missing one stops the sync before any pod changes.
 
 ## Traefik Entrypoints & UI Access
 
