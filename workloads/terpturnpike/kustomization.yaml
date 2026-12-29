@@ -16,6 +16,7 @@ resources:
   - external-secret-api.yaml
   - external-secret-mail-relay.yaml
   - external-secret-publish.yaml
+  - external-secret-discord.yaml
   - k8up-backup.yaml
   - prebackuppod-db.yaml
   - storage-class.yaml
@@ -23,6 +24,7 @@ resources:
   - migrate-job.yaml
   - deployment.yaml
   - runtime-roles.yaml
+  - discord.yaml
   - service-api.yaml
   - networkpolicy.yaml
   - podmonitor.yaml
@@ -30,4 +32,4 @@ resources:
   - podmonitor-cnpg.yaml
 images:
   - name: ghcr.io/slamanna212/terpturnpike-runtime
-    newTag: sha-5a953cb3be5a
+    newTag: sha-21792ac734fb

@@ -201,6 +201,26 @@ tests:
         alertname: TerpRuntimeRoleDown
         exp_alerts: []
 
+  # The bot is only ready while connected to Discord: a short reconnect stays quiet, a lost one alerts.
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_spec_replicas{namespace="terpturnpike", deployment="terp-discord"}'
+        values: "1x30"
+      - series: 'kube_deployment_status_replicas_available{namespace="terpturnpike", deployment="terp-discord"}'
+        values: "1x5 0x2 1x5 0x15"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TerpRuntimeRoleDown
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: TerpRuntimeRoleDown
+        exp_alerts:
+          - exp_labels:
+              { namespace: terpturnpike, deployment: terp-discord, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "TerpTurnpike runtime role terp-discord has no available replica"
+              description: "The Deployment requests a replica but none is available. Check pod status, image pull, configuration and the role logs. Other roles keep serving; pending work may age."
+
   # CNPG: no healthy instance scrape -> critical; a healthy target returns -> recovers.
   - interval: 1m
     input_series:

@@ -50,6 +50,7 @@ spec:
           - terp-render
           - terp-publish
           - terp-notify
+          - terp-discord
           - terp-recommend
           - terp-api
   policyTypes: [Ingress]
@@ -152,6 +153,7 @@ spec:
           - terp-render
           - terp-publish
           - terp-notify
+          - terp-discord
           - terp-recommend
           - terp-api
   policyTypes: [Egress]
@@ -174,6 +176,7 @@ spec:
           - terp-render
           - terp-publish
           - terp-notify
+          - terp-discord
           - terp-recommend
           - terp-api
   policyTypes: [Egress]
@@ -206,6 +209,7 @@ spec:
           - terp-render
           - terp-publish
           - terp-notify
+          - terp-discord
           - terp-recommend
           - terp-api
   policyTypes: [Egress]
@@ -280,6 +284,27 @@ spec:
   podSelector:
     matchLabels:
       app: terp-notify
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: ::/0
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# `discord` talks to Discord's API and gateway (WebSocket), both on 443.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-discord-egress
+  namespace: terpturnpike
+spec:
+  podSelector:
+    matchLabels:
+      app: terp-discord
   policyTypes: [Egress]
   egress:
     - to:

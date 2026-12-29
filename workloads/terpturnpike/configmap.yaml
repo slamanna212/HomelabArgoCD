@@ -14,6 +14,11 @@ data:
   ORBIT_API_URL: "https://orbit.repair"
   # Thin Worker relay endpoint (Phase 5; the token is in each role's Secret).
   MAIL_RELAY_URL: "https://relay.terpturnpike.com/send"
+  # Discord alerts (README.md, "Discord bot").
+  # The Terp Turnpike server's id; the bot doesn't start without it.
+  DISCORD_GUILD_ID: "1586212584334295114"
+  # A permanent invite (https://discord.gg/...). While empty, the site shows Discord alerts as unavailable.
+  DISCORD_INVITE_URL: "https://discord.gg/mQDdKXEDAR"
   # Admin dictionary sync and learned brand aliases (packages/core/src/dictionaries.ts).
   DICTIONARY_REFRESH_MIN: "10"
   ALIAS_LEARN_HOURS: "6"

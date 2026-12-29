@@ -5764,7 +5764,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max(sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[15m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[15m])))",
+              "expr": "max(sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\"}[15m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\"}[15m])))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -5829,7 +5829,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "max(max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}) / max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\", resource=\"memory\"}))",
+              "expr": "max(max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\"}) / max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\", resource=\"memory\"}))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -5890,7 +5890,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[24h]))",
+              "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\"}[24h]))",
               "datasource": {
                 "type": "prometheus",
                 "uid": "${datasource}"
@@ -6084,7 +6084,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"})",
+              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\"})",
               "legendFormat": "working set",
               "datasource": {
                 "type": "prometheus",
@@ -6093,7 +6093,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\", resource=\"memory\"})",
+              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\", resource=\"memory\"})",
               "legendFormat": "limit",
               "datasource": {
                 "type": "prometheus",
@@ -6149,7 +6149,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[5m]))",
+              "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\"}[5m]))",
               "legendFormat": "cores used",
               "datasource": {
                 "type": "prometheus",
@@ -6158,7 +6158,7 @@ data:
             },
             {
               "refId": "B",
-              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\", resource=\"cpu\"})",
+              "expr": "max by (container) (kube_pod_container_resource_limits{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\", resource=\"cpu\"})",
               "legendFormat": "limit",
               "datasource": {
                 "type": "prometheus",
@@ -6167,7 +6167,7 @@ data:
             },
             {
               "refId": "C",
-              "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[5m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[5m]))",
+              "expr": "sum by (container) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\"}[5m])) / sum by (container) (rate(container_cpu_cfs_periods_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\"}[5m]))",
               "legendFormat": "throttled share",
               "datasource": {
                 "type": "prometheus",
@@ -6418,7 +6418,7 @@ data:
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|recommend|api\"}[1h]))",
+              "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"terpturnpike\", container=~\"scraper|schedule|ingest|render|publish|notify|discord|recommend|api\"}[1h]))",
               "legendFormat": "restarts/h",
               "datasource": {
                 "type": "prometheus",

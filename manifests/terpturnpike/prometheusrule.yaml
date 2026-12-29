@@ -297,7 +297,7 @@ spec:
             description: "Every {{ $labels.kind }} publication has failed or been rejected for 30+ minutes (matches = ingest matches; recommendations / search = R2 objects). The site keeps the previous valid generation; new derived data is not reaching it."
 
         - alert: TerpProcessorRestarting
-          expr: increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", container=~"scraper|schedule|ingest|render|publish|notify|recommend|api"}[1h]) > 2
+          expr: increase(kube_pod_container_status_restarts_total{namespace="terpturnpike", container=~"scraper|schedule|ingest|render|publish|notify|discord|recommend|api"}[1h]) > 2
           for: 5m
           labels:
             severity: warning
@@ -308,9 +308,9 @@ spec:
 
         - alert: TerpRuntimeRoleDown
           expr: |
-            kube_deployment_spec_replicas{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|recommend|api)"} > 0
+            kube_deployment_spec_replicas{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|discord|recommend|api)"} > 0
             and on (namespace, deployment)
-            kube_deployment_status_replicas_available{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|recommend|api)"} == 0
+            kube_deployment_status_replicas_available{namespace="terpturnpike", deployment=~"terp-(schedule|ingest|render|publish|notify|discord|recommend|api)"} == 0
           for: 5m
           labels:
             severity: warning

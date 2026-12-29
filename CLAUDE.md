@@ -299,7 +299,7 @@ referenced by the ExternalSecret.
 
 `workloads/terpturnpike/` (app `terpturnpike`, namespace `terpturnpike`) runs the whole
 `slamanna212/TerpTurnpike` backend: the scraper, the `schedule`, `ingest`, `render`, `publish`,
-`notify` and `api` roles (`runtime-roles.yaml`), and the CNPG database `terpturnpike-db` (primary plus
+`notify`, `discord`, `recommend` and `api` roles (`runtime-roles.yaml`, `discord.yaml`), and the CNPG database `terpturnpike-db` (primary plus
 one standby). The public site is a Cloudflare Worker that reads pages from R2 and reaches `terp-api`
 through the shared cluster tunnel. Alerts and the dashboard are in `manifests/terpturnpike/`, both in
 namespace `monitoring`. The source of truth for these files is `deploy/homelab-argocd/` in the
