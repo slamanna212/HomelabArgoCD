@@ -24,8 +24,8 @@ spec:
       labels:
         app: terp-scraper
     spec:
-      # Scrapes go out the home connection directly. Never add a VPN sidecar: VPN exits are treated
-      # like datacenter addresses and get 403s (PLAN §2, §4.3).
+      # Scrapes go out the home connection, and through the WireGuard tunnels added at /admin/connections.
+      # The scraper runs those itself in userspace (wireproxy), so the pod needs no VPN sidecar or privileges.
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -75,6 +75,14 @@ spec:
                 secretKeyRef:
                   name: terp-scraper-secrets
                   key: llm-api-key
+            # Opens the WireGuard configs stored in the database; the api role encrypts them with the same key.
+            - name: EGRESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: terp-scraper-secrets
+                  key: egress-key
+                  # Without it every scrape uses the home connection.
+                  optional: true
           ports:
             - name: metrics
               containerPort: 9464

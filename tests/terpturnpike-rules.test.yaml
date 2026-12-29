@@ -496,3 +496,20 @@ tests:
       - eval_time: 110m
         alertname: TerpBlockRateHigh
         exp_alerts: []
+
+  # A tunnel that restarts is not an alert; one that stays down is.
+  - interval: 1m
+    input_series:
+      - series: 'terp_egress_up{route="Pittsburgh"}'
+        values: "1x5 0x5 1x5 0x30"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: TerpTunnelDown
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: TerpTunnelDown
+        exp_alerts:
+          - exp_labels: { route: Pittsburgh, severity: warning, app: terpturnpike }
+            exp_annotations:
+              summary: "WireGuard tunnel Pittsburgh has been down for 15+ minutes"
+              description: "The scraper can't get through Pittsburgh and keeps restarting it. Its refreshes use the other connections. The reason is at /admin/connections; the config may have expired or its server moved."

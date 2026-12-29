@@ -163,6 +163,16 @@ spec:
             summary: "every transport on the {{ $labels.platform }} ladder is blocked"
             description: "Browser, Firecrawl and curl all came back blocked for {{ $labels.platform }}. Nothing is being fetched from that platform. Compare terp_transport_blocks_total per rung: the top rung is burnt, so either bump BROWSER_TLS_PROFILE or reorder/remove the exhausted rungs."
 
+        - alert: TerpTunnelDown
+          expr: max by (route) (terp_egress_up) == 0
+          for: 15m
+          labels:
+            severity: warning
+            app: terpturnpike
+          annotations:
+            summary: "WireGuard tunnel {{ $labels.route }} has been down for 15+ minutes"
+            description: "The scraper can't get through {{ $labels.route }} and keeps restarting it. Its refreshes use the other connections. The reason is at /admin/connections; the config may have expired or its server moved."
+
         - alert: TerpRegistryMismatch
           expr: increase(terp_registry_mismatch_total[24h]) > 0
           for: 5m
