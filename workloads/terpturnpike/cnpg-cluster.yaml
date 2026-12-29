@@ -64,6 +64,12 @@ spec:
       shared_buffers: "512MB"
       # What the planner may assume is cached, by shared_buffers and the page cache together.
       effective_cache_size: "1536MB"
+      # Query statistics: which statements cost the most, and how long their reads and writes take. CNPG loads the
+      # library and creates the extension when it sees a pg_stat_statements setting; the first time restarts the
+      # instances.
+      pg_stat_statements.max: "5000"
+      pg_stat_statements.track: "top"
+      track_io_timing: "on"
   storage:
     # The three D1 databases were 361 MB together on 2026-12-21. 1.8 GB in Postgres on 2026-12-22.
     size: 15Gi
