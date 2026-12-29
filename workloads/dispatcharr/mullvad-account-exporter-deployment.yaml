@@ -26,7 +26,7 @@ spec:
         - name: exporter
           # Same image family as the ai-usage collector in the hermes pod; Renovate's
           # python docker regex manager tracks the tag. Stdlib only — no requirements.txt.
-          image: python:3.12-alpine
+          image: python:3.15-alpine
           command: ["python3", "/app/exporter.py"]
           env:
             # The account number is mounted as a secret volume (below) and re-read on
