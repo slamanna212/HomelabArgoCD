@@ -18,6 +18,8 @@ metadata:
   name: terpturnpike-db
   namespace: terpturnpike
   annotations:
+    # Never delete the data with the app or its manifests.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     # Before the migration Job (wave -1) and the workloads (wave 0).
     argocd.argoproj.io/sync-wave: "-2"
 spec:

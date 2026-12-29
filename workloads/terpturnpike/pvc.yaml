@@ -7,6 +7,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: terp-scraper-state
   namespace: terpturnpike
+  annotations:
+    # Never delete the data with the app or its manifests.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

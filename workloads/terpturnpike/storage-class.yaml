@@ -6,6 +6,8 @@ kind: StorageClass
 metadata:
   name: longhorn-single-local
   annotations:
+    # Never delete the data with the app or its manifests.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     # Before the Cluster (wave -2).
     argocd.argoproj.io/sync-wave: "-3"
 provisioner: driver.longhorn.io
