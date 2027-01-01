@@ -50,10 +50,10 @@ spec:
                 secretKeyRef:
                   name: dispatcharr-vpn-secret
                   key: wireguard-addresses
-            # us-qas-wg-101 — Ashburn, VA, DataPacket, 10 Gbps. Endpoint pinned by IP because
+            # us-qas-wg-304 — Ashburn, VA, Tzulo, 20 Gbps. Endpoint pinned by IP because
             # SERVER_HOSTNAMES took Dispatcharr down twice on 2026-08-11:
             #
-            #   1. gluetun v3.41.3's embedded server list does not contain us-qas-wg-101, so
+            #   1. gluetun v3.41.3's embedded server list does not contain us-qas-wg-304, so
             #      it hard-failed at startup ("the hostname specified is not valid") and the
             #      killswitch kept the whole pod down. The server is live — Mullvad's API
             #      lists it active — the *image's* list is stale. It worked before the image
@@ -67,20 +67,17 @@ spec:
             # choice. Values from https://api.mullvad.net/www/relays/wireguard/ — re-check
             # there if Mullvad ever rotates this relay's key or address.
             #
-            # Moved from us-qas-wg-306 (Ashburn, Tzulo, 23.234.98.127) on 2026-12-27: that
-            # relay's tunnel blackholed repeatedly — 16 healthcheck-triggered tunnel restarts
-            # between 23:26 and 00:53 UTC, each ~3 min of total tunnel silence (ICMP to
-            # 1.1.1.1/8.8.8.8 and TCP dials timing out) with zero active streams, a clean WAN
-            # gateway and the sxm-proxy tunnel (us-nyc-wg-001) unaffected. DataPacket is a
-            # different provider from Tzulo in the same Ashburn, VA market, so the two
-            # tunnels share no peer and no gateway flow. Also deliberately NOT 23.165.56.3
-            # (us-nyc-wg-001), the sxm-proxy relay.
+            # Switched from us-qas-wg-101 (Ashburn, DataPacket, 185.156.46.130) on 2027-01-01
+            # at Sam's request. wg-101 had replaced us-qas-wg-306 (Ashburn, Tzulo,
+            # 23.234.98.127) on 2026-12-27 after that relay blackholed repeatedly (16
+            # healthcheck-triggered tunnel restarts between 23:26 and 00:53 UTC). Also
+            # deliberately NOT 23.165.56.3 (us-nyc-wg-001), the sxm-proxy relay.
             - name: WIREGUARD_ENDPOINT_IP
-              value: "185.156.46.130"
+              value: "23.234.97.127"
             - name: WIREGUARD_ENDPOINT_PORT
               value: "51820"
             - name: WIREGUARD_PUBLIC_KEY
-              value: "JEuuPzZE8uE53OFhd3YFiZuwwANLqwmdXWMHPUbBwnk="
+              value: "D3xigYvUQnLnKBVNQ7KpaWpuIbGxHHB1mb/+nSf3QXI="
             - name: FIREWALL_OUTBOUND_SUBNETS
               value: "10.0.0.0/8,10.96.0.0/12"
             # WireGuard sends no keepalives by default, so an idle tunnel emits nothing.
